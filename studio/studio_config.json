@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "comfyui_url": "http://127.0.0.1:8190",
+  "modules": {
+    "voxcpm2": {
+      "python": "tools/voxcpm2/venv/Scripts/python.exe",
+      "runner": "tools/voxcpm2/synthesize.py",
+      "model_dir": "models/VoxCPM2",
+      "repo": "tools/voxcpm2"
+    }
+  }
+}

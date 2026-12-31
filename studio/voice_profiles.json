@@ -1,0 +1,14 @@
+{
+  "male": {
+    "label": "Глубокий кинематографичный мужской",
+    "voice_description": "A deep, resonant mature male cinematic narrator, low baritone, calm and authoritative, deliberate pacing, clear Russian diction."
+  },
+  "male_emotional": {
+    "label": "Эмоциональный мужской персонаж",
+    "voice_description": "A male character voice, expressive and emotionally intense, dramatic urgency, energetic but intelligible Russian speech, natural pauses."
+  },
+  "female": {
+    "label": "Естественный женский персонаж",
+    "voice_description": "A natural adult female conversational voice, warm and friendly, medium pitch, relaxed everyday Russian delivery, clear diction."
+  }
+}

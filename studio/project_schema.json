@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "project_id": "uuid",
+  "idea": "string",
+  "format": {"width": 576, "height": 1024, "fps": 16, "duration_seconds": 12},
+  "characters": [{"character_id": "library-id", "visual_prompt": "string", "reference_image": "path-or-null", "voice_profile": "male|male_emotional|female"}],
+  "scenes": [{"index": 1, "duration_seconds": 4, "prompt": "string", "character_ids": [], "video_path": null, "voice_segments": []}],
+  "audio": {"voice_wav": null, "foley_wav": null, "music_wav": null},
+  "stages": {"director": "pending", "video": "pending", "voice": "pending", "foley": "unavailable", "music": "unavailable", "edit": "pending", "qc": "pending"},
+  "final_mp4": null
+}
