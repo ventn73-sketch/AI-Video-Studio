@@ -1,6 +1,7 @@
 import base64
 import json
 import tempfile
+import shutil
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -84,6 +85,7 @@ class H3Tests(unittest.TestCase):
             h3_worker.run(dict(root=str(root),output=str(work),mode="quality",prompt="Lantern",seconds=4,refs=[]),init)
         self.assertEqual(len(calls),1)
 
+    @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'FFmpeg required')
     def test_pipeline_export_synthetic_video_and_audio(self):
         p=h3.create(self.store,self.body)
         pipeline=Pipeline(self.settings,self.store)
