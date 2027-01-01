@@ -62,6 +62,13 @@ class H3Tests(unittest.TestCase):
         self.assertEqual(data["image_end"],"last.png")
         self.assertEqual(data["video_length"],"5s")
         self.assertEqual(data["config"],h3_worker.CONFIG)
+        self.assertEqual(data["multi_prompts_gen_type"],"FG")
+        structured="integrated_multimodal_description: [Shot 1] Lantern\n\noverall_soundscape: Quiet rain\n\nnon_diegetic_music: None"
+        _, structured_data=h3_worker.task_settings(dict(mode="quality",refs=[],prompt=structured,seconds=4),s,7)
+        self.assertEqual(structured_data["prompt"],structured)
+        self.assertEqual(structured_data["multi_prompts_gen_type"],"FG")
+        files=dict(h3_worker.required_files(root,"quality"))
+        self.assertEqual(files[root/"ckpts"/"minimax_h3"/"minimax_h3_latent_upscaler_3d_bf16.safetensors"],690592992)
         fast,data=h3_worker.task_settings(dict(mode="fast",refs=["one.png"],prompt="Lantern",seconds=4),s,9)
         self.assertEqual(fast,"minimax_h3_fasth3_omni_nvfp4")
         self.assertEqual(data["num_inference_steps"],8)
