@@ -61,6 +61,10 @@ def build_server(settings,port=8787):
                         try:
                             req(url,timeout=2)
                             flags[name]="Сервис отвечает"
+                            if name in ("WAN 2.2","LTX-2.5"):
+                                cfg=settings.data["engines"]["wan" if name=="WAN 2.2" else "ltx"]
+                                if not (Path(cfg["input"]).is_dir() and Path(cfg["output"]).is_dir()):
+                                    flags[name]+="; проверьте каталоги input/output, включая вложенную папку ComfyUI"
                         except Exception:
                             flags[name]="Сервис не отвечает"
                     flags["VoxCPM2"]="Файлы найдены" if Path(settings.data["voxcpm_python"]).is_file() and Path(settings.data["voxcpm_model"]).is_dir() else "Проверьте пути"
@@ -85,6 +89,7 @@ def build_server(settings,port=8787):
                     self.send_header("Content-Type",mimetypes.guess_type(file)[0] or "application/octet-stream")
                     self.send_header("Content-Length",str(last-first+1))
                     self.send_header("Accept-Ranges","bytes")
+                    self.send_header("Cache-Control","no-store")
                     self.send_header("X-Content-Type-Options","nosniff")
                     if code==206:
                         self.send_header("Content-Range",f"bytes {first}-{last}/{size}")

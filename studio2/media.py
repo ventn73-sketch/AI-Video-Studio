@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -115,7 +116,21 @@ def quality(settings,path,expected):
     sec=float(info["format"]["duration"])
     if (v["width"],v["height"])!=(576,1024) or abs(sec-expected)>.3 or v["codec_name"]!="h264":
         raise RuntimeError(f"QC: неверный формат или длительность ({sec:.2f} с)")
-    run(settings,"-xerror","-i",path,"-f","null","-")
+    # Decode while measuring long black/frozen/silent intervals. These can be
+    # deliberate artistic choices, so expose them as review flags, not failures.
+    result=subprocess.run([settings.executable("ffmpeg"),"-nostdin","-hide_banner","-v","info","-xerror",
+        "-i",str(path),"-vf","blackdetect=d=0.4:pix_th=0.10,freezedetect=n=0.003:d=0.75",
+        "-af","silencedetect=n=-55dB:d=0.75","-f","null","-"],
+        capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=1200,env=settings.env())
+    if result.returncode:
+        raise RuntimeError("QC: ошибка декодирования "+result.stderr[-2000:])
+    flags=[]
+    for code,pattern in (("black_seconds",r"black_duration:([0-9.]+)"),
+                         ("freeze_seconds",r"freeze_duration: ([0-9.]+)"),
+                         ("silence_seconds",r"silence_duration: ([0-9.]+)")):
+        durations=[round(float(x),3) for x in re.findall(pattern,result.stderr)]
+        if durations:
+            flags.append({"type":code,"segments":durations})
     return {"duration_seconds":sec,"video_codec":v["codec_name"],"width":v["width"],"height":v["height"],
             "fps":v["avg_frame_rate"],"audio_codec":audio[0]["codec_name"],"bytes":path.stat().st_size,
-            "full_decode":"passed","visual_identity":"manual_review_required"}
+            "full_decode":"passed","review_flags":flags,"visual_identity":"manual_review_required"}

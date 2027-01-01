@@ -24,19 +24,35 @@ def local(url: str) -> str:
     return url.rstrip("/")
 
 
+def comfy_directories(root: Path):
+    # The standalone ComfyUI layout and portable nested ComfyUI layout both exist.
+    # Require a matching input/output pair; do not silently mix two installs.
+    candidates = (root / "ComfyUI", root)
+    return next((base for base in candidates
+                 if (base / "input").is_dir() and (base / "output").is_dir()), candidates[0])
+
+
+def first_existing(paths):
+    return next((path for path in paths if path.is_file()), paths[0])
+
+
 def defaults():
+    ltx = comfy_directories(Path(r"G:\ComfyUI_Sonder_Test"))
+    wan = comfy_directories(Path(r"G:\ComfyUI_Wan"))
+    vox = Path(r"G:\автовидео\tools\voxcpm2")
+    interpreter=first_existing((vox/"venv"/"Scripts"/"python.exe",vox/"Scripts"/"python.exe"))
     return {
         "qwen_url": "http://127.0.0.1:1235/v1",
         "qwen_model": "",
         "ace_url": "http://127.0.0.1:8001",
         "ffmpeg": "ffmpeg", "ffprobe": "ffprobe",
-        "voxcpm_python": r"G:\автовидео\tools\voxcpm2\Scripts\python.exe",
+        "voxcpm_python": str(interpreter),
         "voxcpm_model": r"G:\автовидео\models\VoxCPM2",
         "engines": {
-            "ltx": {"url": "http://127.0.0.1:8190", "input": r"G:\ComfyUI_Sonder_Test\input",
-                    "output": r"G:\ComfyUI_Sonder_Test\output"},
-            "wan": {"url": "http://127.0.0.1:8188", "input": r"G:\ComfyUI_Wan\input",
-                    "output": r"G:\ComfyUI_Wan\output", "high": "", "low": "", "clip": "", "vae": "",
+            "ltx": {"url": "http://127.0.0.1:8190", "input": str(ltx/"input"),
+                    "output": str(ltx/"output")},
+            "wan": {"url": "http://127.0.0.1:8188", "input": str(wan/"input"),
+                    "output": str(wan/"output"), "high": "", "low": "", "clip": "", "vae": "",
                     "steps": 8, "switch": 4, "cfg": 1.0, "shift": 5.0}
         }
     }

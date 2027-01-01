@@ -14,7 +14,7 @@ from unittest.mock import patch
 from studio2 import engines, media
 from studio2.app import build_server
 from studio2.pipeline import Pipeline, edit_scenes
-from studio2.settings import Settings, local
+from studio2.settings import Settings, local, comfy_directories, first_existing
 from studio2.storage import Store
 
 # CI Windows test workspace is not necessarily G:. The production guard is
@@ -35,6 +35,20 @@ class Studio2Tests(unittest.TestCase):
     def scene(self,seconds=5):
         return {"id":uuid.uuid4().hex,"title":"Кадр","prompt":"Cat at window","seconds":seconds,
                 "voice":"","character_ids":[],"clip":"","preview":"","voice_file":""}
+
+    def test_existing_install_layout(self):
+        root=Path(self.temp.name)/"comfy"
+        for name in ("input","output"):
+            (root/name).mkdir(parents=True,exist_ok=True)
+        self.assertEqual(comfy_directories(root),root)
+        for name in ("input","output"):
+            (root/"ComfyUI"/name).mkdir(parents=True,exist_ok=True)
+        self.assertEqual(comfy_directories(root),root/"ComfyUI")
+        first=root/"venv"/"Scripts"/"python.exe"
+        second=root/"Scripts"/"python.exe"
+        second.parent.mkdir(parents=True)
+        second.touch()
+        self.assertEqual(first_existing((first,second)),second)
 
     def test_local_guard(self):
         for url in ("https://api.openai.com","http://example.com","http://localhost.evil.com","http://user@localhost"):
