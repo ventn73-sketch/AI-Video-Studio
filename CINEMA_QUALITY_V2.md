@@ -39,3 +39,5 @@
 
 - Second GPU pass with landmark-local blend: 77/77 frames, 6.96s loop. Neck and chin preservation visibly improved, but the mouth crop can still be softer than source. This is experimental and needs quality work before cinematic output.
 - WAN Animate test (33 frames at 288x512): technically succeeded in 64s; visual inspection revealed source actor leakage. Proper opaque masking and repeat (72.5s) still failed full-body identity/clothing quality. Do not advertise full-body replacement as ready. Next comparative candidate SCAIL-2 uses input video and colored identity masks. U2Net human segmentation is used as a local alternative to separately licensed SAM3; multiple body tracks require additional work.
+
+- Fourth WAN Animate experiment: U2Net GPU segmentation (33/33, tight human silhouette), opaque foreground removal, 384x672, 33 frames, 20 steps, CFG 1.0. GPU completed in 91.52 s. Mid-frame inspection still showed a mostly gray silhouette, not a convincing new actor. WAN body replacement remains experimental, NOT ready. SCAIL-2 comparison prepared; actual GPU testing is deferred while the operator uses the PC. No automatic GPU runs while playing.

@@ -8,7 +8,7 @@ from . import engines
 from .settings import on_g
 
 
-def graph(prompt,reference,background,pose,face,mask,filename,width=512,height=288,length=33,fps=16,seed=42,steps=14):
+def graph(prompt,reference,background,pose,face,mask,filename,width=512,height=288,length=33,fps=16,seed=42,steps=14,cfg=4.0):
     if width%16 or height%16 or not 17<=length<=77 or (length-1)%4 or not 8<=fps<=30:raise ValueError('Incompatible WAN temporal/spatial grid')
     g={}
     def n(id,cls,**inputs):g[str(id)]={'class_type':cls,'inputs':inputs};return [str(id),0]
@@ -22,7 +22,7 @@ def graph(prompt,reference,background,pose,face,mask,filename,width=512,height=2
     bg=vid(10,background);ps=vid(12,pose);fa=vid(14,face);mk=vid(16,mask)
     ms=n(18,'ImageToMask',image=mk,channel='red')
     n(19,'WanAnimateToVideo',positive=pos,negative=neg,vae=vae,width=width,height=height,length=length,batch_size=1,clip_vision_output=embed,reference_image=ref,face_video=fa,pose_video=ps,background_video=bg,character_mask=ms,continue_motion_max_frames=5,video_frame_offset=0)
-    samples=n(20,'KSampler',model=model,positive=['19',0],negative=['19',1],latent_image=['19',2],seed=seed,steps=steps,cfg=4.0,sampler_name='uni_pc',scheduler='simple',denoise=1.0)
+    samples=n(20,'KSampler',model=model,positive=['19',0],negative=['19',1],latent_image=['19',2],seed=seed,steps=steps,cfg=cfg,sampler_name='uni_pc',scheduler='simple',denoise=1.0)
     trimmed=n(21,'TrimVideoLatent',samples=samples,trim_amount=['19',3]);img=n(22,'VAEDecodeTiled',samples=trimmed,vae=vae,tile_size=256,overlap=64,temporal_size=32,temporal_overlap=8)
     video=n(23,'CreateVideo',images=img,fps=fps);n(24,'SaveVideo',video=video,filename_prefix=filename,format='mp4',codec='h264')
     return g
