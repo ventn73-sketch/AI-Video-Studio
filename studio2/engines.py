@@ -100,6 +100,8 @@ def ltx_graph(prompt, duration, filename, image, reference, seed, size=(576,1024
     graph["5508"]["inputs"]["value"] = prompt
     graph["5509"]["inputs"]["value"] = NEG
     graph["5511"]["inputs"]["value"] = 16
+    # Fixed project FPS; avoid relying on a custom LTXFloatToInt node.
+    graph["5514:5000"] = {"class_type":"PrimitiveInt","inputs":{"value":16}}
     graph["5512"]["inputs"]["value"] = int(duration)
     graph["2004"]["inputs"]["image"] = image
     graph["5014:5506"]["inputs"]["value"] = bool(reference)
