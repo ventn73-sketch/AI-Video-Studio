@@ -12,3 +12,7 @@ No external implementations, model weights, media, environments or private chara
 - LM Studio, extensions and model weights have separate terms. Check the exact versions before use.
 
 This review covers direct integrations. Transitive dependencies and individual weight licenses require separate review.
+
+## Desktop window and portable packaging
+
+The optional native Windows frontend uses [pywebview](https://github.com/r0x0r/pywebview) (BSD-3-Clause) and the installed Microsoft Edge WebView2 Runtime. Portable CI packaging uses [PyInstaller](https://pyinstaller.org/) (GPL with bootloader exception). The app continues to run all inference via the separately installed local engines. No proprietary models are bundled.

@@ -24,5 +24,4 @@ if not exist "%~dp0runtime\venv\Scripts\python.exe" (
   pause
   exit /b 1
 )
-"%~dp0runtime\venv\Scripts\python.exe" -m studio2.app
-if errorlevel 1 pause
+start "" "%~dp0runtime\venv\Scripts\pythonw.exe" -m studio2.desktop

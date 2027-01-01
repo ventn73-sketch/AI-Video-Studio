@@ -1,5 +1,6 @@
 import base64
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -13,6 +14,7 @@ from unittest.mock import patch
 
 from studio2 import engines, media
 from studio2.app import build_server
+from studio2.desktop import DesktopBridge, desktop_profile
 from studio2.pipeline import Pipeline, edit_scenes
 from studio2.settings import Settings, local, comfy_directories, first_existing
 from studio2.storage import Store
@@ -49,6 +51,17 @@ class Studio2Tests(unittest.TestCase):
         second.parent.mkdir(parents=True)
         second.touch()
         self.assertEqual(first_existing((first,second)),second)
+
+    def test_desktop_profile_and_safe_project_reveal(self):
+        project=self.project()
+        with patch("studio2.desktop.on_g",side_effect=lambda p:p.resolve()),patch.dict(os.environ),patch("os.startfile",create=True) as reveal:
+            profile=desktop_profile(self.settings)
+            self.assertEqual(profile,self.settings.home/"cache"/"webview2")
+            self.assertEqual(os.environ["WEBVIEW2_USER_DATA_FOLDER"],str(profile))
+            self.assertTrue(DesktopBridge(self.settings).open_project_folder(project["id"]))
+            self.assertEqual(Path(reveal.call_args.args[0]),self.store.directory("projects",project["id"]))
+            with self.assertRaises(ValueError):
+                DesktopBridge(self.settings).open_project_folder("../secret")
 
     def test_local_guard(self):
         for url in ("https://api.openai.com","http://example.com","http://localhost.evil.com","http://user@localhost"):

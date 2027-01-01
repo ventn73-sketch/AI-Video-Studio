@@ -22,7 +22,11 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: python -X utf8 AI_Video_Studio.py --help
       - run: python -m studio2.app --help
-      - name: Windows installer on temporary virtual G disk
+      - name: Build Windows desktop EXE
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\Build-Windows-App.ps1
+      - name: Windows installer and native EXE on temporary virtual G disk
         if: runner.os == 'Windows'
         shell: powershell
         run: |
@@ -45,9 +49,28 @@ jobs:
             .\Install-Studio2.ps1 -Target 'G:\StudioTest'
             if (!(Test-Path 'G:\StudioTest\settings.json')) { throw 'No settings after install' }
             if (!(Test-Path 'G:\StudioTest\runtime\venv\Scripts\python.exe')) { throw 'No local venv' }
+            if (!(Test-Path 'G:\StudioTest\AI Video Studio 2.0.lnk')) { throw 'No native shortcut' }
+            Push-Location G:\StudioTest
+            try {
+              & 'G:\StudioTest\runtime\venv\Scripts\python.exe' -m studio2.desktop --home 'G:\StudioTest' --smoke-test
+              if ($LASTEXITCODE -ne 0) { throw 'Native WebView2 smoke failed' }
+            } finally { Pop-Location }
+            Copy-Item 'dist\AI-Video-Studio-2' 'G:\StudioPortable' -Recurse
+            $proc = Start-Process -FilePath 'G:\StudioPortable\AI-Video-Studio-2.exe' -WorkingDirectory 'G:\StudioPortable' -ArgumentList '--home','G:\StudioPortableData','--smoke-test' -PassThru
+            if (!$proc.WaitForExit(60000)) { $proc.Kill(); throw 'Portable EXE window timed out' }
+            if (Test-Path 'G:\StudioPortableData\logs\desktop.log') { Get-Content 'G:\StudioPortableData\logs\desktop.log' }
+            if ($proc.ExitCode -ne 0) { throw 'Portable EXE smoke failed' }
           } finally {
             diskpart /s $detach
           }
+      - name: Upload Windows desktop artifact
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Video-Studio-2-Windows-x64
+          path: dist/AI-Video-Studio-2/
+          if-no-files-found: error
+          retention-days: 14
       - name: Browser smoke
         if: runner.os == 'Linux'
         run: |

@@ -1,5 +1,5 @@
 # AI Video Studio 2.0: offline setup for existing dependencies. Run manually on Windows.
-param([string]$Target = 'G:\AI-Video-Studio-2')
+param([string]$Target = 'G:\AI-Video-Studio-2', [switch]$BrowserOnly, [switch]$Offline, [switch]$CreateDesktopShortcut)
 $ErrorActionPreference = 'Stop'
 $Target = [IO.Path]::GetFullPath($Target)
 if ([IO.Path]::GetPathRoot($Target) -ne 'G:\') { throw 'Target must be on G:.' }
@@ -26,7 +26,7 @@ $env:TRANSFORMERS_OFFLINE = '1'
 $env:STUDIO2_HOME = $Target
 # Never overwrite the original workspace or local settings/projects.
 if ([IO.Path]::GetFullPath($source).TrimEnd('\') -ne $Target.TrimEnd('\')) {
-    foreach ($name in @('studio2','tools','LTX25_FAST_API.json','START-STUDIO2.cmd','Install-Studio2.ps1','STUDIO2.md','LICENSE')) {
+    foreach ($name in @('studio2','tools','LTX25_FAST_API.json','START-STUDIO2.cmd','START-STUDIO2-BROWSER.cmd','requirements-desktop.txt','Install-Studio2.ps1','STUDIO2.md','LICENSE')) {
         Copy-Item -Path (Join-Path $source $name) -Destination $Target -Recurse -Force
     }
 }
@@ -43,5 +43,39 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Settings initialization failed.' }
     & $python -m studio2.app --help
     if ($LASTEXITCODE -ne 0) { throw 'Application import failed.' }
+    if (!$BrowserOnly) {
+        # No global install, model downloads or API keys. Only desktop runtime packages.
+        & $python -c "import importlib.util; raise SystemExit(0 if importlib.util.find_spec('webview') else 1)"
+        if ($LASTEXITCODE -ne 0) {
+            & $python -m ensurepip --default-pip
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot enable pip in local G: venv.' }
+            $wheelhouse = Join-Path $source 'wheelhouse'
+            if (Test-Path $wheelhouse) {
+                & $python -m pip install --no-index --find-links $wheelhouse -r (Join-Path $Target 'requirements-desktop.txt')
+            } elseif ($Offline) {
+                throw 'Offline dependency wheelhouse missing. Use -BrowserOnly or supply the desktop package.'
+            } else {
+                & $python -m pip install --disable-pip-version-check -r (Join-Path $Target 'requirements-desktop.txt')
+            }
+            if ($LASTEXITCODE -ne 0) { throw 'Desktop package install failed. Browser-only fallback remains available.' }
+        }
+        & $python -c "import webview; import studio2.desktop"
+        if ($LASTEXITCODE -ne 0) { throw 'Desktop startup imports failed.' }
+        $shell = New-Object -ComObject WScript.Shell
+        $shortcutPath = Join-Path $Target 'AI Video Studio 2.0.lnk'
+        $shortcut = $shell.CreateShortcut($shortcutPath)
+        $shortcut.TargetPath = Join-Path $venv 'Scripts\pythonw.exe'
+        $shortcut.Arguments = '-m studio2.desktop --home "' + $Target + '"'
+        $shortcut.WorkingDirectory = $Target
+        $shortcut.Description = 'AI Video Studio 2.0'
+        $shortcut.Save()
+        if ($CreateDesktopShortcut) {
+            Copy-Item $shortcutPath (Join-Path ([Environment]::GetFolderPath('Desktop')) 'AI Video Studio 2.0.lnk') -Force
+        }
+    }
 } finally { Pop-Location }
-Write-Host "Installed: $Target. Run START-STUDIO2.cmd. Configure existing local services in the settings screen."
+if ($BrowserOnly) {
+    Write-Host "Installed: $Target. Run START-STUDIO2-BROWSER.cmd."
+} else {
+    Write-Host "Installed: $Target. Open AI Video Studio 2.0.lnk (native window). Browser fallback: START-STUDIO2-BROWSER.cmd."
+}
