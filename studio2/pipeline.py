@@ -67,6 +67,8 @@ class Pipeline:
                         continue
                     chars=[c for c in p["characters"] if c["id"] in s["character_ids"]]
                     prompt=s["prompt"]+"\n"+"\n".join(c["description"] for c in chars)
+                    if p.get("native_audio") and p["engine"]=="ltx" and s.get("sfx"):
+                        prompt += "\nNatural diegetic sound: " + s["sfx"]
                     ref=next((self.store.asset("characters",c["id"],c["photo"]) for c in chars if c.get("photo")),None)
                     name=ident(s["id"])
                     clip=folder/(name+".mp4")
@@ -134,11 +136,12 @@ def edit_scenes(store,id,body):
         if not prompt or not 2<=seconds<=8 or not isinstance(ids,list) or any(cid not in known for cid in ids):
             raise ValueError("Недопустимая сцена")
         voice=str(item.get("voice",""))[:2000]
-        if prompt!=s["prompt"] or seconds!=s["seconds"] or ids!=s["character_ids"]:
+        sfx=str(item.get("sfx",s.get("sfx","")))[:1000]
+        if prompt!=s["prompt"] or seconds!=s["seconds"] or ids!=s["character_ids"] or sfx!=s.get("sfx",""):
             s["clip"]=s["preview"]=""
         if voice!=s["voice"] or seconds!=s["seconds"] or ids!=s["character_ids"]:
             s["voice_file"]=""
-        s.update(prompt=prompt,seconds=seconds,voice=voice,character_ids=ids)
+        s.update(prompt=prompt,seconds=seconds,voice=voice,character_ids=ids,sfx=sfx)
         result.append(s)
     total=sum(s["seconds"] for s in result)
     if total>60:

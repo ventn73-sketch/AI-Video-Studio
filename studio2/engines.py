@@ -242,6 +242,11 @@ def voice(settings,text,description,dest,reference=None):
     model=on_g(Path(settings.data["voxcpm_model"]))
     if not python.is_file() or not model.is_dir():
         raise FileNotFoundError("Укажите существующие Python VoxCPM2 и веса на G:")
+    if reference and Path(reference).suffix.lower()!=".wav":
+        from . import media
+        converted=dest.with_name(dest.stem+"_reference.wav")
+        media.run(settings,"-i",reference,"-ac",1,"-ar",48000,converted)
+        reference=converted
     request=dest.with_suffix(".json")
     request.write_text(json.dumps({"text":text,"voice_description":description,
          "reference_wav_path":str(reference) if reference else ""},ensure_ascii=False),encoding="utf-8")

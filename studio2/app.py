@@ -45,7 +45,7 @@ def build_server(settings,port=8787):
             try:
                 path=urlsplit(self.path).path
                 if path in ("/","/app.js","/style.css"):
-                    file=WEB/({" /":"index.html","/":"index.html","/app.js":"app.js","/style.css":"style.css"}[path])
+                    file=WEB/({"/":"index.html","/app.js":"app.js","/style.css":"style.css"}[path])
                     data=file.read_bytes()
                     if path=="/":
                         data=data.replace(b"__TOKEN__",token.encode())
@@ -120,6 +120,9 @@ def build_server(settings,port=8787):
                     result=store.project(body)
                 elif path=="/api/job":
                     result={"job":store.enqueue(body["id"],body["action"])}
+                elif path=="/api/cancel":
+                    store.cancel(body["job"])
+                    result={"ok":True}
                 elif path=="/api/scenes":
                     result=edit_scenes(store,body["id"],body)
                 elif path=="/api/settings":

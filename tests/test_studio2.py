@@ -61,6 +61,30 @@ class Studio2Tests(unittest.TestCase):
         self.assertIsNone(self.store.claim())
         self.assertEqual(Store(self.settings).jobs()[0]["state"],"interrupted")
 
+    def test_cancel_only_queued(self):
+        p=self.project()
+        job=self.store.enqueue(p["id"],"render")
+        self.store.cancel(job)
+        self.assertEqual(self.store.jobs()[0]["state"],"cancelled")
+        self.assertIsNone(self.store.claim())
+        with self.assertRaises(ValueError):
+            self.store.cancel(job)
+
+    def test_local_adapter_payloads(self):
+        cfg=self.settings.data["engines"]["wan"]
+        with self.assertRaises(ValueError):
+            engines.wan_graph(cfg,"test",4,"test")
+        graph=engines.ltx_graph("test",4,"file","placeholder.png",False,42)
+        self.assertFalse(graph["5014:5506"]["inputs"]["value"])
+        self.assertEqual(graph["4852"]["inputs"]["filename_prefix"],"file")
+        with self.assertRaises(RuntimeError):
+            engines.validate_graph(graph,{})
+        with patch("studio2.engines.req",side_effect=[{"data":{"task_id":"test"}},{"data":[{"status":2,"result":"failure"}]}]) as fake:
+            with self.assertRaisesRegex(RuntimeError,"ACE-Step"):
+                engines.music(self.settings,"original instrumental",10,Path(self.temp.name)/"music.wav")
+            self.assertEqual(fake.call_args_list[0].args[1]["lyrics"],"[Instrumental]")
+            self.assertEqual(fake.call_args_list[1].args[1]["task_id_list"],["test"])
+
     def test_scene_invalidation(self):
         p=self.project()
         s=self.scene()
@@ -124,7 +148,7 @@ class Studio2Tests(unittest.TestCase):
         s1,s2=self.scene(2),self.scene(2)
         for n,s in enumerate((s1,s2)):
             clip=folder/f"clip{n}.mp4"
-            media.run(self.settings,"-f","lavfi","-i",f"color={'red' if n else 'blue'}:s=288x512:r=16","-t",2,"-c:v","libx264",clip)
+            media.run(self.settings,"-f","lavfi","-i",f"color={'red' if n else 'blue'}:s=288x512:r=16","-f","lavfi","-i","sine=frequency=400:sample_rate=48000","-t",2,"-c:v","libx264","-c:a","aac",clip)
             s["clip"]=clip.name
         p["scenes"]=[s1,s2]
         final,report=media.export(self.settings,p,folder)

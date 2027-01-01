@@ -4,11 +4,38 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: windows-latest
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: FFmpeg on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: python -m unittest discover -s tests -v
       - run: python AI_Video_Studio.py --help
+      - run: python -m studio2.app --help
+      - name: Windows installer on temporary mapped G drive
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          if (Test-Path G:\) { throw 'G: is already occupied on CI runner' }
+          $testDrive = Join-Path $env:RUNNER_TEMP 'studio2-drive'
+          New-Item -ItemType Directory -Path $testDrive | Out-Null
+          subst G: $testDrive
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot map temporary G drive' }
+          try {
+            .\Install-Studio2.ps1 -Target 'G:\StudioTest'
+            if (!(Test-Path 'G:\StudioTest\settings.json')) { throw 'No settings after install' }
+            if (!(Test-Path 'G:\StudioTest\runtime\venv\Scripts\python.exe')) { throw 'No local venv' }
+          } finally { subst G: /D }
+      - name: Browser smoke
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/browser_smoke.py

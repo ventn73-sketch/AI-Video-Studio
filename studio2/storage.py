@@ -115,6 +115,7 @@ class Store:
         item = {"id": uuid.uuid4().hex, "idea": idea, "duration": duration,
                 "engine": engine, "characters": chars, "scenes": [], "state": "new",
                 "narration": bool(body.get("narration", True)), "music": bool(body.get("music", False)),
+                "native_audio": bool(body.get("native_audio", True)),
                 "voice_description": str(body.get("voice_description", "Тёплый естественный мужской русский голос"))[:1000],
                 "foley": "", "final": "", "error": ""}
         for field in ("foley", "music_file"):
@@ -153,4 +154,11 @@ class Store:
             return [dict(row) for row in db.execute("SELECT * FROM jobs ORDER BY rowid DESC LIMIT 100")]
 
     def active(self, project):
-        return any(x["project"] == project and x["state"] in {"queued","running"} for x in self.jobs())
+        with self.connect() as db:
+            return db.execute("SELECT 1 FROM jobs WHERE project=? AND state IN ('queued','running')",(project,)).fetchone() is not None
+
+    def cancel(self,job):
+        with self.connect() as db:
+            result=db.execute("UPDATE jobs SET state='cancelled' WHERE id=? AND state='queued'",(ident(job),))
+            if result.rowcount != 1:
+                raise ValueError("Можем отменить только ожидающую задачу")

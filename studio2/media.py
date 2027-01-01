@@ -54,6 +54,7 @@ def export(settings,project,folder):
     total=sum(x["seconds"] for x in project["scenes"])
     video_parts=[]
     voice_parts=[]
+    ambient_parts=[]
     for i,scene in enumerate(project["scenes"]):
         vp=folder/f"edit_{i:02d}.mp4"
         ap=folder/f"edit_{i:02d}.wav"
@@ -61,6 +62,13 @@ def export(settings,project,folder):
         voice_normalize(settings,folder/scene["voice_file"] if scene.get("voice_file") else None,scene["seconds"],ap)
         video_parts.append(vp)
         voice_parts.append(ap)
+        ambient=folder/f"ambient_{i:02d}.wav"
+        source=folder/scene["clip"]
+        if project.get("native_audio",False) and any(x["codec_type"]=="audio" for x in probe(settings,source)["streams"]):
+            run(settings,"-i",source,"-vn","-af","apad","-t",scene["seconds"],"-ar",48000,"-ac",2,"-c:a","pcm_s16le",ambient)
+        else:
+            silence(settings,scene["seconds"],ambient)
+        ambient_parts.append(ambient)
     def concat(parts, name):
         listing=folder/f"{name}.txt"
         # Only generated simple relative paths; no shell quoting or user-controlled directives.
@@ -72,6 +80,10 @@ def export(settings,project,folder):
     run(settings,"-f","concat","-safe",1,"-i",concat(voice_parts,"voices"),"-c","copy",voice)
     args=["-i",video,"-i",voice]
     tracks=[]
+    if project.get("native_audio",False):
+        ambient=folder/"timeline_ambient.wav"
+        run(settings,"-f","concat","-safe",1,"-i",concat(ambient_parts,"ambient"),"-c","copy",ambient)
+        tracks.append((ambient,.20))
     for name,volume in (("music_file",.20),("foley",.35)):
         if project.get(name):
             tracks.append((folder/project[name],volume))
