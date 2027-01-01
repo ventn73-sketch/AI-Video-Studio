@@ -98,6 +98,9 @@ class Store:
                 if ext not in allowed:
                     raise ValueError("Неверный формат " + field)
                 old[field] = self.upload("characters", old["id"], asset["name"], asset["data"])
+                old.pop("portrait" if field=="photo" else "voice_preview",None)
+        if old.get("voice_description") != str(body.get("voice_description", "естественный голос"))[:1000]:
+            old.pop("voice_preview",None)
         old.update(name=name, description=desc, voice_description=str(body.get("voice_description", "естественный голос"))[:1000])
         return self.save("characters", old)
 

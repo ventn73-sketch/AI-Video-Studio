@@ -118,8 +118,13 @@ class Pipeline:
                     save("music")
                     p["music_file"]=engines.music(self.settings,p["music_prompt"],max(10,p["duration"]),folder/"music.wav").name
                     save("music")
-            if any(not s.get("clip") for s in p["scenes"]):
+            if any(not s.get("clip") or not (folder/s["clip"]).is_file() for s in p["scenes"]):
                 raise ValueError("Сначала сгенерируйте все сцены")
+            if p.get("narration") and any(s.get("voice","").strip() and
+                    (not s.get("voice_file") or not (folder/s["voice_file"]).is_file()) for s in p["scenes"]):
+                raise ValueError("Сначала сгенерируйте изменённую озвучку")
+            if p.get("music") and not p.get("music_file"):
+                raise ValueError("Сначала сгенерируйте музыку")
             save("export")
             final,report=media.export(self.settings,p,folder)
             atomic_json(folder/"qc.json",report)

@@ -125,6 +125,17 @@ class Studio2Tests(unittest.TestCase):
             self.assertIn("Это мой голос",voice.call_args.args[1])
         self.assertTrue(self.store.get("characters",id)["voice_preview"].endswith(".wav"))
 
+    def test_export_never_silently_discards_requested_voice(self):
+        p=self.project(duration=4)
+        s=self.scene(4)
+        folder=self.store.directory("projects",p["id"])
+        (folder/"clip.mp4").write_bytes(b"fixture")
+        s.update(clip="clip.mp4",voice="Привет")
+        p["scenes"]=[s]
+        self.store.save("projects",p)
+        with self.assertRaisesRegex(ValueError,"озвучку"):
+            Pipeline(self.settings,self.store).execute({"project":p["id"],"action":"export"})
+
     def test_qwen_structured_json(self):
         p=self.project()
         payload={"scenes":[{"title":"Кадр","prompt":"A photo realistic cat","character_ids":[],"voice":""}]*2}
