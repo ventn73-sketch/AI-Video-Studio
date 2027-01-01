@@ -124,6 +124,8 @@ def build_server(settings,port=8787):
                 path=urlsplit(self.path).path
                 if path=="/api/actor-swap/create":
                     result=actor_swap.create(store,body)
+                elif path=="/api/actor-swap/dub":
+                    result=actor_swap.create_dub(store,body)
                 elif path=="/api/actor-swap/render":
                     result=actor_swap.configure(store,body)
                 elif path=="/api/characters":

@@ -16,3 +16,7 @@ This review covers direct integrations. Transitive dependencies and individual w
 ## Desktop window and portable packaging
 
 The optional native Windows frontend uses [pywebview](https://github.com/r0x0r/pywebview) (BSD-3-Clause) and the installed Microsoft Edge WebView2 Runtime. Portable CI packaging uses [PyInstaller](https://pyinstaller.org/) (GPL with bootloader exception). The app continues to run all inference via the separately installed local engines. No proprietary models are bundled.
+
+
+## Experimental local dubbing
+- [MuseTalk](https://github.com/TMElyralab/MuseTalk) MIT, upstream commit 69963839c0cdb66f63a6530c98a329dc3015138b. Worker follows the documented Whisper conditioning and VAE/UNet inference. [Diffusers](https://github.com/huggingface/diffusers) Apache-2.0; [Whisper tiny](https://huggingface.co/openai/whisper-tiny) Apache-2.0; [SD VAE ft-mse](https://huggingface.co/stabilityai/sd-vae-ft-mse) MIT as declared by the respective repositories. Weight files are operator-installed and excluded from Git. The local InsightFace pre-trained model remains subject to non-commercial research-use restrictions; do not assume commercial rights.

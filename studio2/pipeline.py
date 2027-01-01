@@ -104,7 +104,7 @@ class Pipeline:
             c["voice_preview"]=dest.name
             self.store.save("characters",c)
             return
-        if action in ('swap_scan','swap_render'):
+        if action in ('swap_scan','swap_render','swap_dub'):
             self.services.stop_except()
             engines.release_comfy(self.settings)
             actor_swap.execute(self.settings,self.store,id,action)

@@ -28,3 +28,21 @@ class ActorTrackingTests(unittest.TestCase):
         store=Mock();store.get.return_value={'state':'scanned','faces':2};store.active.return_value=False
         with self.assertRaises(ValueError):actor_swap.configure(store,{'id':'x','authorized':True,'mapping':[{'actor':1},{'actor':1}]})
         store.save.assert_not_called()
+
+    def test_dub_consent_before_creating_job(self):
+        store=Mock()
+        with self.assertRaises(ValueError):actor_swap.create_dub(store,{'authorized':False,'model_license':True})
+        store.directory.assert_not_called()
+    def test_dub_license_required(self):
+        store=Mock()
+        with self.assertRaises(ValueError):actor_swap.create_dub(store,{'authorized':True,'model_license':False})
+        store.directory.assert_not_called()
+    def test_dub_job_is_separate(self):
+        from unittest.mock import patch
+        from pathlib import Path
+        store=Mock()
+        with patch.object(actor_swap,'save_input',side_effect=['input.mp4','dialogue.wav']):
+            result=actor_swap.create_dub(store,{'authorized':True,'model_license':True,'video':{},'audio':{}})
+        self.assertEqual(result['mode'],'dub')
+        self.assertEqual(result['video'],'input.mp4')
+        store.enqueue.assert_called_once_with(result['id'],'swap_dub')

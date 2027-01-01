@@ -17,7 +17,7 @@ class IsolatedComfy:
         for d in ('input','output','temp','user','models','custom_nodes','previews'):(base/d).mkdir(parents=True,exist_ok=True)
         shared=Path(r'G:\ComfyUI_Wan\ComfyUI\models')
         extra=base/'extra_model_paths.yaml'
-        extra.write_text('shared:\n  base_path: '+str(shared).replace('\\','/')+'\n'+''.join('  '+k+': '+k+'/\n' for k in ['diffusion_models','text_encoders','vae','clip_vision','loras','latent_upscale_models','checkpoints','controlnet','audio_encoders','model_patches'])+'cinema:\n  base_path: G:/AI-Video-Studio-2/Cinema-Models/\n  diffusion_models: .\n  clip_vision: .\n',encoding='utf-8')
+        extra.write_text('shared:\n  base_path: '+str(shared).replace('\\','/')+'\n'+''.join('  '+k+': '+k+'/\n' for k in ['diffusion_models','text_encoders','vae','clip_vision','loras','latent_upscale_models','checkpoints','controlnet','audio_encoders','model_patches'])+'cinema:\n  base_path: G:/AI-Video-Studio-2/Cinema-Models/\n  diffusion_models: .\n  clip_vision: .\n  loras: .\n',encoding='utf-8')
         exe=Path(r'G:\ComfyUI_Sonder_Test\python_embeded\python.exe');main=Path(r'G:\ComfyUI_Sonder_Test\ComfyUI\main.py')
         env=self.settings.env();env['PYTHONDONTWRITEBYTECODE']='1'
         args=[str(exe),'-s',str(main),'--base-directory',str(base),'--input-directory',str(base/'input'),'--output-directory',str(base/'output'),'--temp-directory',str(base/'temp'),'--user-directory',str(base/'user'),'--previews-directory',str(base/'previews'),'--extra-model-paths-config',str(extra),'--listen','127.0.0.1','--port',str(self.port),'--disable-auto-launch','--disable-assets','--disable-all-custom-nodes','--lowvram']

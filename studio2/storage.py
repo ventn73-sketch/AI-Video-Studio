@@ -135,9 +135,9 @@ class Store:
 
     def enqueue(self, project, action):
         ident(project)
-        if action not in {"plan", "render", "auto", "export", "portrait", "voice_preview", "swap_scan", "swap_render"}:
+        if action not in {"plan", "render", "auto", "export", "portrait", "voice_preview", "swap_scan", "swap_render", "swap_dub"}:
             raise ValueError("Неизвестная задача")
-        self.get("actorswap" if action in ("swap_scan","swap_render") else "characters" if action in ("portrait","voice_preview") else "projects", project)
+        self.get("actorswap" if action in ("swap_scan","swap_render","swap_dub") else "characters" if action in ("portrait","voice_preview") else "projects", project)
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             if db.execute("SELECT 1 FROM jobs WHERE project=? AND state IN ('queued','running')", (project,)).fetchone():

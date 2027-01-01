@@ -49,9 +49,40 @@ def configure(store,body):
     item['final']='';item['error']='';item['state']='queued';store.save('actorswap',item);store.enqueue(id,'swap_render');return item
 
 
+def create_dub(store,body):
+    if body.get('authorized') is not True or body.get('model_license') is not True:
+        raise ValueError('Confirm authorization for source and voice and detection model license')
+    id=uuid.uuid4().hex;folder=store.directory('actorswap',id);folder.mkdir(parents=True)
+    video=save_input(folder,body.get('video'),'input',VIDEO)
+    audio=save_input(folder,body.get('audio'),'dialogue',AUDIO)
+    item={'id':id,'mode':'dub','video':video,'audio':audio,'state':'queued','final':'','error':'','authorized':True,'model_license':True}
+    store.save('actorswap',item);store.enqueue(id,'swap_dub');return item
+
+
+def execute_dub(settings,store,id,item,folder):
+    worker=Path(__file__).with_name('musetalk_worker.py');jobworker=folder/worker.name
+    base=Path(r'G:\AI-Video-Studio-2')
+    models=base/'Cinema-Models'/'MuseTalk';deps=base/'Cinema-Tools'/'MuseTalk-deps'
+    try:
+        for p in (PYTHON,worker,models/'musetalkV15'/'unet.pth',models/'sd-vae'/'diffusion_pytorch_model.safetensors',models/'whisper'/'model.safetensors',deps/'diffusers'):
+            if not p.exists():raise FileNotFoundError(f'Local MuseTalk prerequisite missing: {p.name}')
+        shutil.copy2(worker,jobworker)
+        spec={'deps':str(deps),'models':str(models),'out':str(folder),'video':str(store.asset('actorswap',id,item['video'])),'audio':str(store.asset('actorswap',id,item['audio'])),'ffmpeg':settings.executable('ffmpeg'),'face_models':str(MODELS)}
+        p=folder/'dub_spec.json';atomic_json(p,spec);env=settings.env();env['PYTHONDONTWRITEBYTECODE']='1';env['ORT_TENSORRT_ENGINE_CACHE_ENABLE']='0'
+        item['state']='running';store.save('actorswap',item)
+        log=folder/'dub.log'
+        with log.open('w',encoding='utf-8') as f:
+            run=subprocess.run([str(PYTHON),'-s',str(jobworker),str(p)],cwd=folder,env=env,stdout=f,stderr=subprocess.STDOUT,timeout=3600)
+        if run.returncode:raise RuntimeError(log.read_text(encoding='utf-8',errors='replace')[-1800:])
+        item.update(json.loads((folder/'dub_result.json').read_text(encoding='utf-8')));item['state']='completed';item['error']='';store.save('actorswap',item)
+    except Exception as exc:
+        item['state']='failed';item['error']=str(exc)[:2000];store.save('actorswap',item);raise
+
+
 def execute(settings,store,id,action):
     item=store.get('actorswap',id);folder=store.directory('actorswap',id)
     if not item.get('authorized') or not item.get('model_license'):raise ValueError('Missing authorization')
+    if action=='swap_dub':return execute_dub(settings,store,id,item,folder)
     if not PYTHON.is_file() or not MODELS.is_dir():raise RuntimeError('Не найдена существующая локальная среда InsightFace. Автоматических загрузок нет.')
     worker=Path(__file__).with_name('actor_swap_worker.py'); tracker=worker.with_name('actor_tracking.py')
     # Bundled worker sources copied into the per-job G: directory so the GPU subprocess can import them.

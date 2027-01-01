@@ -1,6 +1,7 @@
 import unittest
 from studio2.ltx_audio import graph as audio_graph
 from studio2.wan_actor import graph as body_graph
+from studio2.scail_actor import graph as scail_graph
 
 class VideoConditioningTests(unittest.TestCase):
     def test_audio_locked_and_original_muxed(self):
@@ -17,3 +18,13 @@ class VideoConditioningTests(unittest.TestCase):
         self.assertEqual(g['21']['inputs']['trim_amount'],['19',3])
     def test_temporal_grid(self):
         with self.assertRaises(ValueError):body_graph('a','a','b','c','d','e','f',length=32)
+
+    def test_scail_uses_explicit_identity_masks(self):
+        g=scail_graph('fictional actor','ref.png','ref_mask.png','source.mp4','mask.mp4','test')
+        c=g['17']['inputs']
+        self.assertTrue(c['replacement_mode'])
+        self.assertEqual(c['reference_image_mask'],['10',0])
+        self.assertEqual(c['pose_video_mask'],['16',0])
+        self.assertEqual(g['18']['inputs']['cfg'],1.0)
+    def test_scail_rejects_bad_grid(self):
+        with self.assertRaises(ValueError):scail_graph('a','a','b','c','d','e',width=300)
