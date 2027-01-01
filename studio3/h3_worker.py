@@ -81,7 +81,11 @@ def run(request,init):
     session=init(root=root,output_dir=output,cli_args=["--offline","--profile","4","--attention","sdpa"],
                  config_path=output/"wgp_config.json",console_isatty=False)
     try:
-        seed=secrets.randbits(32)
+        seed=request.get("seed")
+        if seed is None:
+            seed=secrets.randbits(32)
+        if type(seed) is not int or not 0<=seed<=2**32-1:
+            raise ValueError("Seed должен быть целым числом от 0 до 4294967295")
         model,data=task_settings(request,session,seed)
         result=session.submit_task(data).result()
         if not result.success:

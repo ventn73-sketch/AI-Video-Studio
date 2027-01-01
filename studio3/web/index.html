@@ -33,11 +33,12 @@
 <p class="muted">Powered by WanGP · локальный offline-движок. H3 33B и FastH3 Omni 20B. GPU-приёмка на RTX 5070 обязательна, качество проверяется вручную.</p>
 <form id="h3Form" class="panel">
 <label>Версия<select name="mode"><option value="quality">H3 FL2VA 33B · качество</option><option value="fast">FastH3 Omni 20B · NVFP4 RTX 50xx</option></select></label>
-<label>Сцена, движение, звук и камера<textarea maxlength="6000" name="prompt" rows="5" required></textarea></label>
+<label>Сцена, движение, звук и камера<textarea maxlength="6000" name="prompt" rows="8" required></textarea></label>
+<button type="button" id="h3PromptTemplate">Добавить структуру промпта H3</button><p class="muted">Раздельно опиши героев и референсы, порядок действий, камеру, звук. Шаблон не заменяет введённый текст.</p>
 <label id="h3RefLabel">Начальный и последний кадры (необязательно, до двух)<input name="refs" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
 <label><input type="checkbox" name="authorized"> Права и необходимые согласия на референсы подтверждены</label>
 <label><input type="checkbox" name="synthetic_notice" required> Соблюдаю лицензию модели MiniMax H3. Результат маркируется как созданный ИИ.</label>
-<div class="row"><label>Длительность, с<input type="number" min="4" max="8" value="5" name="seconds" required></label><label>Формат<select name="aspect"><option value="landscape">Кино 16:9</option><option value="portrait">Вертикальный 9:16</option></select></label></div>
+<div class="row"><label>Длительность, с<input type="number" min="4" max="8" value="5" name="seconds" required></label><label>Формат<select name="aspect"><option value="landscape">Кино 16:9</option><option value="portrait">Вертикальный 9:16</option></select></label><label>Seed (оставь пустым для случайного)<input type="number" min="0" max="4294967295" step="1" name="seed" placeholder="Случайный"></label></div>
 <button type="submit" class="primary">Создать видео H3</button>
 <p class="muted">Модели проверяются по наличию полных файлов. При отсутствии весов задача остановится, без облачного API или загрузки других моделей.</p></form><h2>Дубли H3</h2><div class="cards" id="h3List"></div></section>
 <section id="photos" class="page" hidden><h1>Фото</h1>

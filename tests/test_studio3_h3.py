@@ -51,6 +51,11 @@ class H3Tests(unittest.TestCase):
         job=self.store.enqueue(p["id"],"h3_render")
         self.assertEqual(self.store.claim()["id"],job)
         self.assertEqual(self.store.asset("h3",p["id"],p["refs"][0]).read_bytes(),b"fixture")
+        seeded=h3.create(self.store,dict(self.body,seed=0))
+        self.assertEqual(seeded["seed"],0)
+        for invalid in (-1, 2**32, 1.5, True, "42"):
+            with self.assertRaises(ValueError):
+                h3.create(self.store,dict(self.body,seed=invalid))
 
     def test_full_and_fast_factory_defaults(self):
         s=FakeSession()
@@ -84,8 +89,10 @@ class H3Tests(unittest.TestCase):
         def init(**kwargs):
             calls.append(kwargs);return s
         with patch("studio3.h3_worker.missing_files",return_value=[]):
-            r=h3_worker.run(dict(root=str(root),output=str(work),mode="quality",prompt="Lantern",seconds=4,refs=[]),init)
+            r=h3_worker.run(dict(root=str(root),output=str(work),mode="quality",prompt="Lantern",seconds=4,refs=[],seed=0),init)
         self.assertTrue(r["ok"]);self.assertTrue(s.closed)
+        self.assertEqual(r["seed"],0)
+        self.assertEqual(s.data["seed"],0)
         self.assertIn("--offline",calls[0]["cli_args"])
         self.assertTrue(calls[0]["config_path"].is_relative_to(work))
         with self.assertRaises(RuntimeError), patch("studio3.h3_worker.missing_files",return_value=["incomplete"]):

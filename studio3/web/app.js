@@ -333,10 +333,18 @@ function h3ModeChanged(){
 }
 h3Form.mode.onchange=h3ModeChanged;
 h3ModeChanged();
+$("#h3PromptTemplate").onclick=()=>{
+ const field=h3Form.prompt;
+ if(field.value.includes("integrated_multimodal_description:")){field.focus();return}
+ const original=field.value.trim();
+ const template="subject_definitions:\n[Опишите персонажей, номер и роль каждого референса <Picture 1>, <Picture 2>. Не добавляйте несуществующие референсы.]\n\nintegrated_multimodal_description: [Shot 1] "+original+"\n[Уточните действие по времени, движение камеры, естественную мимику и свет.]\n\noverall_soundscape:\n[Звуки сцены, диалог при необходимости. Без музыки, если не нужна.]\n\nnon_diegetic_music:\n[Оригинальная музыка или None.]";
+ if(template.length>field.maxLength){alertMsg("Промпт слишком длинный для шаблона.",true);return}
+ field.value=template;field.focus();
+};
 h3Form.onsubmit=e=>{e.preventDefault();attempt(async()=>{
  const f=e.currentTarget;await checkUploads(f);
  const refs=await Promise.all([...f.refs.files].map(upload));
- const item=await api("/api/h3",{mode:f.mode.value,prompt:f.prompt.value,seconds:Number(f.seconds.value),portrait:f.aspect.value==="portrait",refs,authorized:f.authorized.checked,synthetic_notice:f.synthetic_notice.checked});
+ const item=await api("/api/h3",{mode:f.mode.value,prompt:f.prompt.value,seconds:Number(f.seconds.value),seed:f.seed.value===""?null:Number(f.seed.value),portrait:f.aspect.value==="portrait",refs,authorized:f.authorized.checked,synthetic_notice:f.synthetic_notice.checked});
  f.reset();h3ModeChanged();await enqueue(item.id,"h3_render");
 })};
 function renderH3(){

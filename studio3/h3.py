@@ -17,8 +17,11 @@ def create(store,body):
     prompt=str(body.get("prompt") or "").strip()
     refs=body.get("refs",[])
     seconds=body.get("seconds",5)
+    seed=body.get("seed")
     if mode not in NAMES or not prompt or len(prompt)>6000 or type(seconds) is not int or not 4<=seconds<=8:
         raise ValueError("Выберите H3, описание и длительность 4–8 секунд")
+    if seed is not None and (type(seed) is not int or not 0<=seed<=2**32-1):
+        raise ValueError("Seed должен быть целым числом от 0 до 4294967295")
     if not isinstance(refs,list) or len(refs)>(2 if mode=="quality" else 3) or (mode=="fast" and not refs):
         raise ValueError("Полная версия: до двух начального/конечного кадров; быстрая: 1–3 референса")
     if refs and body.get("authorized") is not True:
@@ -26,7 +29,7 @@ def create(store,body):
     if body.get("synthetic_notice") is not True:
         raise ValueError("Подтвердите использование модели согласно лицензии и маркировку ИИ")
     pid=uuid.uuid4().hex
-    item={"id":pid,"mode":mode,"title":NAMES[mode],"prompt":prompt,"seconds":seconds,
+    item={"id":pid,"mode":mode,"title":NAMES[mode],"prompt":prompt,"seconds":seconds,"seed":seed,
           "portrait":body.get("portrait") is True,"refs":[],"results":[],"state":"new","error":""}
     item["refs"]=[photos.input_image(store,"h3",pid,ref) for ref in refs]
     return store.save("h3",item)
@@ -65,7 +68,7 @@ def render(pipeline,pid):
         response=work/"result.json"
         log=work/"worker.log"
         record=dict(root=str(root),output=str(work),mode=item["mode"],prompt=item["prompt"],
-                    seconds=item["seconds"],portrait=item["portrait"],
+                    seconds=item["seconds"],portrait=item["portrait"],seed=item.get("seed"),
                     refs=[str(store.asset("h3",pid,name)) for name in item["refs"]])
         atomic_json(req,record)
         item.update(state="rendering",error="")
