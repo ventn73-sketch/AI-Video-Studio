@@ -64,6 +64,25 @@ def create(store, body):
     return store.save("photos",item)
 
 
+def wardrobe(store, body):
+    """Ordinary virtual try-on: a source portrait and a separate garment reference."""
+    if body.get("authorized") is not True:
+        raise ValueError("Подтвердите право на использование обоих изображений")
+    if body.get("category") not in ("jacket", "shirt", "dress", "suit", "trousers"):
+        raise ValueError("Выберите вид одежды")
+    labels = {"jacket":"jacket or coat", "shirt":"shirt or blouse", "dress":"dress",
+              "suit":"complete suit", "trousers":"trousers"}
+    refs = [body.get("person"), body.get("garment")]
+    if any(not isinstance(ref, dict) or Path(str(ref.get("name",""))).suffix.lower() not in IMAGE_EXTS for ref in refs):
+        raise ValueError("Нужны исходный портрет и фото предмета одежды")
+    prompt = ("Photorealistic virtual clothing try-on. Image 1 is the fully clothed person; "
+              "Image 2 shows the replacement " + labels[body["category"]] + ". "
+              "Dress the person in the garment shown in Image 2. Preserve the face, identity, pose, "
+              "body proportions, background and lighting. Keep the person fully clothed. "
+              "Respect garment fabric, seams and fit. Natural fashion photography.")
+    return create(store, {"prompt":prompt, "refs":refs, "aspect":body.get("aspect","portrait")})
+
+
 def render(pipeline,pid):
     store=pipeline.store
     p=store.get("photos",pid)

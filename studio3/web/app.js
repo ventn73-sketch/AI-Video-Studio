@@ -32,7 +32,11 @@ $("#clearCharacter").onclick=()=>{$("#characterForm").reset();$("#characterEditT
 function editCharacter(c){const f=$("#characterForm");f.reset();f.characterId.value=c.id;
 for(const key of angles)if(c[key])showPhoto($("#check-"+key),media("characters",c.id,c[key]),key);
 $("#clearAngles").hidden=!(c.angle||c.profile);f.elements.namedItem("name").value=c.name;f.description.value=c.description;f.voice_description.value=c.voice_description;$("#characterEditTitle").textContent="Редактирование: "+c.name;f.scrollIntoView({behavior:"smooth"})}
-async function refresh(){state=await api("/api/state");renderLists();renderPhotos();renderVideoEdits();if(!dirty){const sig=JSON.stringify([state.projects.find(x=>x.id===activeId),state.jobs.filter(j=>j.project===activeId)]);if(sig!==lastProjectSignature){lastProjectSignature=sig;renderProject()}}if(!settingsLoaded){renderSettings();settingsLoaded=true}}
+async function refresh(){state=await api("/api/state");privateVisible=editsVisible=!!state.privacy?.unlocked;
+if(!privateVisible){for(const d of $$('dialog[open][data-private="true"]'))d.close()}
+$("#libraryLock").textContent=privateVisible?"Блокировать библиотеку":"Библиотека · PIN";
+$("#revealPrivate").textContent=$("#revealEdits").textContent=privateVisible?"Заблокировать приватные":"Открыть приватные";
+renderLists();renderPhotos();renderVideoEdits();if(!dirty){const sig=JSON.stringify([state.projects.find(x=>x.id===activeId),state.jobs.filter(j=>j.project===activeId)]);if(sig!==lastProjectSignature){lastProjectSignature=sig;renderProject()}}if(!settingsLoaded){renderSettings();settingsLoaded=true}}
 function renderLists(){const projects=$("#projects");projects.replaceChildren();for(const p of state.projects){projects.append(button(p.idea.slice(0,40),()=>setProject(p.id),"projectButton"))}
 const cast=$("#cast"),sel=new Set([...cast.selectedOptions].map(o=>o.value));cast.replaceChildren();for(const c of state.characters){const o=new Option(c.name,c.id);o.selected=sel.has(c.id);cast.append(o)}
 const photoCast=$("#photoCharacter"),chosen=photoCast.value;photoCast.replaceChildren(new Option("Без персонажа",""));for(const c of state.characters.filter(c=>c.photo)){photoCast.append(new Option(c.name+" · "+angles.filter(k=>c[k]).length+" фото",c.id))}photoCast.value=chosen;$("#photoReferenceConsent").hidden=!photoCast.value;
@@ -157,16 +161,16 @@ function renderPhotos(){
       const src=media("photos",p.id,result.file);
       const img=el("img");img.src=src;img.alt="Результат";tile.append(img,el("small","Seed "+result.seed));
       tile.append(button("Просмотр",()=>{
-        const modal=el("dialog"),full=el("img");full.src=src;full.alt="Результат";
+        const modal=el("dialog"),full=el("img");modal.dataset.private=String(!!p.private);full.src=src;full.alt="Результат";
         modal.append(button("Закрыть",()=>modal.close()),full);
         modal.onclose=()=>modal.remove();document.body.append(modal);modal.showModal();
       }));
-      if(nativeWindow){
+      if(nativeWindow&&!p.private){
         tile.append(button("Папка фото",()=>attempt(async()=>{
           if(!window.pywebview?.api)throw Error("Окно ещё загружается");
           await window.pywebview.api.open_photo_folder(p.id);
         })));
-      }else{
+      }else if(!nativeWindow){
         const link=el("a","Скачать");link.href=src;link.download=result.file;tile.append(link);
       }
       results.append(tile);
@@ -185,11 +189,28 @@ function renderPhotos(){
     retry.disabled=active;card.append(retry);host.append(card);
   }
 }
-$("#revealPrivate").onclick=()=>{
-  privateVisible=!privateVisible;$("#revealPrivate").textContent=privateVisible?"Скрыть приватные":"Показать приватные";
-  for(const d of $$("dialog[open]"))d.close();
-  renderPhotos();renderLists();
-};
+function toggleLibrary(){return attempt(async()=>{
+  if(state.privacy?.unlocked){await api("/api/privacy/lock",{});await refresh();return}
+  const dialog=$("#libraryDialog"),f=$("#libraryForm");f.reset();
+  const setup=!state.privacy?.configured;
+  $("#libraryPrompt").textContent=setup?"Придумайте PIN для доступа к приватным проектам.":"Введите PIN. Доступ открывается на 15 минут.";
+  $("#pinConfirmLabel").hidden=!setup;f.confirm.required=setup;dialog.showModal();
+})}
+$("#revealPrivate").onclick=toggleLibrary;
+$("#libraryLock").onclick=toggleLibrary;
+$("#cancelLibrary").onclick=()=>$("#libraryDialog").close();
+$("#libraryForm").onsubmit=e=>{e.preventDefault();attempt(async()=>{
+  const f=e.currentTarget,setup=!state.privacy?.configured;
+  if(setup&&f.pin.value!==f.confirm.value)throw Error("PIN не совпадает");
+  await api(setup?"/api/privacy/setup":"/api/privacy/unlock",{pin:f.pin.value});
+  f.reset();$("#libraryDialog").close();await refresh();alertMsg("Библиотека разблокирована.")
+})};
+$("#libraryDialog").addEventListener("close",()=>$("#libraryForm").reset());
+$("#wardrobeForm").onsubmit=e=>{e.preventDefault();attempt(async()=>{
+  const f=e.currentTarget;await checkUploads(f);
+  const p=await api("/api/wardrobe",{person:await upload(f.person.files[0]),garment:await upload(f.garment.files[0]),category:f.category.value,authorized:f.authorized.checked});
+  f.reset();page("photos");await enqueue(p.id,"photo_render")
+})};
 $("#photoCharacter").onchange=()=>{$("#photoReferenceConsent").hidden=!$("#photoCharacter").value;$("#photoForm").reference_authorized.checked=false};
 $("#photoForm").addEventListener("reset",()=>{$("#photoReferenceConsent").hidden=true});
 $("#photoForm").onsubmit=e=>{e.preventDefault();attempt(async()=>{
@@ -277,7 +298,7 @@ videoEditForm.onsubmit=e=>{e.preventDefault();attempt(async()=>{
     authorized:f.authorized.checked,fictional:f.fictional.checked,private:f.private.checked,segment:f.trim.checked?{start:Number(f.trimStart.value),length:Number(f.trimLength.value)}:null});
  f.reset();editModeChanged();await enqueue(item.id,"video_edit");
 })};
-$("#revealEdits").onclick=()=>{editsVisible=!editsVisible;$("#revealEdits").textContent=editsVisible?"Скрыть приватные":"Показать приватные";renderVideoEdits()};
+$("#revealEdits").onclick=toggleLibrary;
 function renderVideoEdits(){
  const host=$("#editList"),list=state.edits||[],sig=JSON.stringify([editsVisible,list]);
  if(sig===editsSignature)return;

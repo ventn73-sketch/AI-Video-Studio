@@ -16,6 +16,7 @@ from .continuity import choose
 from . import photos, video_edits
 from .pipeline import Pipeline,edit_scenes
 from .engines import req
+from .privacy import LibraryPrivacy
 
 WEB=Path(__file__).parent/"web"
 MAX_JSON=44*1024*1024
@@ -23,11 +24,17 @@ MAX_JSON=44*1024*1024
 
 def build_server(settings,port=8788):
     token=secrets.token_urlsafe(32)
+    privacy=LibraryPrivacy(settings.home)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
         def safe_host(self):
             return self.headers.get("Host") in {f"127.0.0.1:{self.server.server_port}",f"localhost:{self.server.server_port}"}
+        def unlocked(self):
+            return privacy.unlocked(self.headers.get("Cookie"))
+        def check_private(self, group, pid):
+            if group in {"photos","edits"} and store.get(group,pid).get("private") and not self.unlocked():
+                raise PermissionError("Приватная библиотека заблокирована")
         def respond(self,status,data,kind="application/json; charset=utf-8",extra=None):
             if not isinstance(data,bytes):
                 data=json.dumps(data,ensure_ascii=False).encode()
@@ -53,7 +60,15 @@ def build_server(settings,port=8788):
                         data=data.replace(b"__TOKEN__",token.encode())
                     return self.respond(200,data,mimetypes.guess_type(file)[0]+"; charset=utf-8")
                 if path=="/api/state":
-                    return self.respond(200,{"edits":store.list("edits"),"photos":store.list("photos"),"projects":store.list("projects"),"characters":store.list("characters"),"jobs":store.jobs(),"settings":settings.data})
+                    photos_list, edits_list = store.list("photos"), store.list("edits")
+                    private_ids={p["id"] for p in photos_list+edits_list if p.get("private")}
+                    unlocked=self.unlocked()
+                    return self.respond(200,{"edits":[p for p in edits_list if unlocked or not p.get("private")],
+                        "photos":[p for p in photos_list if unlocked or not p.get("private")],
+                        "projects":store.list("projects"),"characters":store.list("characters"),
+                        "jobs":[j for j in store.jobs() if unlocked or j["project"] not in private_ids],
+                        "privacy":{"configured":privacy.configured(),"unlocked":unlocked},
+                        "settings":settings.data})
                 if path=="/api/status":
                     flags={}
                     for name,url in (("Qwen4",settings.data["qwen_url"]+"/models"),
@@ -78,6 +93,7 @@ def build_server(settings,port=8788):
                     return self.respond(200,flags)
                 if path.startswith("/media/"):
                     _,_,group,id,filename=path.split("/",4)
+                    self.check_private(group,id)
                     file=store.asset(group,id,unquote(filename))
                     size=file.stat().st_size
                     first,last=0,size-1
@@ -111,6 +127,8 @@ def build_server(settings,port=8788):
                             remaining-=len(block)
                     return
                 return self.respond(404,{"error":"Не найдено"})
+            except PermissionError as exc:
+                return self.respond(403,{"error":str(exc)})
             except (BrokenPipeError,ConnectionResetError):
                 return
             except Exception as exc:
@@ -126,21 +144,38 @@ def build_server(settings,port=8788):
                 if not isinstance(body,dict):
                     raise ValueError("Неверный JSON")
                 path=urlsplit(self.path).path
-                if path=="/api/characters":
+                if path in ("/api/privacy/setup","/api/privacy/unlock"):
+                    session=privacy.establish(body.get("pin"),setup=path.endswith("/setup"))
+                    return self.respond(200,{"ok":True},extra={"Set-Cookie":privacy.cookie(session)})
+                if path=="/api/privacy/lock":
+                    privacy.revoke(self.headers.get("Cookie"))
+                    return self.respond(200,{"ok":True},extra={"Set-Cookie":privacy.cookie("")})
+                if path=="/api/wardrobe":
+                    result=photos.wardrobe(store,body)
+                elif path=="/api/characters":
                     result=store.character(body)
                 elif path=="/api/video-edits":
+                    if body.get("private") and not self.unlocked():
+                        raise PermissionError("Сначала разблокируйте библиотеку")
                     result=video_edits.create(store,body)
                 elif path=="/api/photos":
+                    if body.get("private") and not self.unlocked():
+                        raise PermissionError("Сначала разблокируйте библиотеку")
                     result=photos.create(store,body)
                 elif path=="/api/manual-video":
                     result=photos.manual_video(store,body)
                 elif path=="/api/projects":
                     result=store.project(body)
                 elif path=="/api/job":
+                    if body["action"] in {"photo_render","video_edit"}:
+                        self.check_private("photos" if body["action"]=="photo_render" else "edits",body["id"])
                     result={"job":store.enqueue(body["id"],body["action"],body.get("scene",""))}
                 elif path=="/api/choose":
                     result=choose(store,body)
                 elif path=="/api/cancel":
+                    job=next((j for j in store.jobs() if j["id"]==body["job"]),None)
+                    if job and job["action"] in {"photo_render","video_edit"}:
+                        self.check_private("photos" if job["action"]=="photo_render" else "edits",job["project"])
                     store.cancel(body["job"])
                     result={"ok":True}
                 elif path=="/api/scenes":
@@ -159,6 +194,8 @@ def build_server(settings,port=8788):
                 else:
                     return self.respond(404,{"error":"Не найдено"})
                 self.respond(200,result)
+            except PermissionError as exc:
+                self.respond(403,{"error":str(exc)})
             except Exception as exc:
                 self.respond(400,{"error":str(exc)[:2000]})
     server=ThreadingHTTPServer(("127.0.0.1",port),Handler)

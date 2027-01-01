@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 import threading
@@ -29,6 +30,8 @@ class DesktopBridge:
         folder = on_g(root / ident(project_id))
         if folder.parent != root or not (folder / "data.json").is_file():
             raise ValueError("Проект не найден")
+        if group=="photos" and json.loads((folder / "data.json").read_text(encoding="utf-8")).get("private"):
+            raise PermissionError("Приватные проекты открываются только внутри студии")
         os.startfile(str(folder))
         return True
 

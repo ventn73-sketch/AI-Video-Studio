@@ -1,10 +1,10 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="studio-token" content="__TOKEN__"><title>AI Video Studio 3.0</title><link rel="stylesheet" href="/style.css"></head>
-<body><header><div class="brand"><span>◆</span> AI VIDEO STUDIO <b>3.0</b></div><span class="badge">ЛОКАЛЬНАЯ СТУДИЯ</span></header>
+<body><header><div class="brand"><span>◆</span> AI VIDEO STUDIO <b>3.0</b></div><span class="badge">ЛОКАЛЬНАЯ СТУДИЯ</span><button id="libraryLock" type="button">Библиотека · PIN</button></header>
 <div class="layout"><aside><p class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</p>
 <button data-page="project" class="nav active">▣  Видео</button><button data-page="photos" class="nav">▧  Фото</button><button data-page="characters" class="nav">♙  Персонажи</button>
-<button data-page="videoEdits" class="nav">✂  Видеоредактор</button>
+<button data-page="wardrobe" class="nav">♢  Примерка одежды</button><button data-page="videoEdits" class="nav">✂  Видеоредактор</button>
 <button data-page="queue" class="nav">≡  Очередь</button><button data-page="settings" class="nav">⚙  Настройки</button>
 <h4>МОИ ПРОЕКТЫ</h4><div id="projects"></div><button id="newProject">＋ Новый проект</button></aside>
 <main><div id="notice" role="status" aria-live="polite"></div>
@@ -40,6 +40,14 @@
 <button class="primary" type="submit">Создать изображение</button></form>
 <div class="row"><h2>Мои изображения</h2><button type="button" id="revealPrivate">Показать приватные</button></div>
 <div id="photoList" class="cards"></div></section>
+<section id="wardrobe" class="page" hidden><h1>Примерка одежды</h1>
+<p class="muted">Обычная виртуальная примерка по двум фотографиям. FLUX.2, локально. Оригиналы остаются неизменными.</p>
+<form id="wardrobeForm" class="panel">
+<label>Фото одетого персонажа<input name="person" required type="file" accept="image/png,image/jpeg,image/webp"></label>
+<label>Фото предмета одежды<input name="garment" required type="file" accept="image/png,image/jpeg,image/webp"></label>
+<label>Категория<select name="category"><option value="jacket">Куртка / пальто</option><option value="shirt">Рубашка / блузка</option><option value="dress">Платье</option><option value="suit">Костюм</option><option value="trousers">Брюки</option></select></label>
+<label><input type="checkbox" required name="authorized"> У меня есть права и необходимые согласия на оба изображения</label>
+<button class="primary">Создать примерку</button><p>Результат появится в разделе «Фото». Нужно визуально проверить сходство и посадку одежды.</p></form></section>
 <section id="characters" class="page" hidden><h1>Персонажи</h1><p class="muted">Референсы внешности и голосовые профили сохраняются на диске G:.</p><form id="characterForm" class="panel"><input name="characterId" type="hidden"><div id="characterEditTitle"></div>
 <label>Имя<input name="name" required></label><label>Внешность и одежда<textarea name="description" rows="4" required></textarea></label>
 <fieldset><legend>Фото персонажа</legend>
@@ -72,4 +80,11 @@
 <section id="queue" class="page" hidden><h1>Очередь производства</h1><p class="muted">Тяжёлые задачи выполняются по одной. Незавершённые сохраняются.</p><div id="jobs"></div></section>
 <section id="settings" class="page" hidden><h1>Локальные движки</h1><p class="muted">Подключаются существующие модели. Ничего не скачивается автоматически.</p><button id="check">Проверить сервисы</button><div id="services"></div>
 <form id="settingsForm" class="panel"><div id="fields"></div><button type="button" id="loadModels">Найти веса WAN в ComfyUI</button><div id="modelChoices"></div><button class="primary">Сохранить настройки</button></form></section>
-</main></div><script src="/app.js"></script></body></html>
+</main></div>
+<dialog id="libraryDialog"><form id="libraryForm" class="panel">
+<h2>Доступ к приватным проектам</h2><p id="libraryPrompt"></p>
+<p class="muted">PIN защищает просмотр внутри студии и локального API; файлы на диске не шифруются. Для защиты от доступа через Проводник используйте шифрование Windows.</p>
+<label>PIN (6–12 цифр)<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6,12}" autocomplete="off" required></label>
+<label id="pinConfirmLabel">Повторите PIN<input name="confirm" type="password" inputmode="numeric" autocomplete="off"></label>
+<div class="row"><button class="primary" type="submit">Продолжить</button><button type="button" id="cancelLibrary">Отмена</button></div>
+</form></dialog><script src="/app.js"></script></body></html>
