@@ -14,6 +14,7 @@ COMMON = {
     "Qwen3-VL-32B-Instruct/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors": 15687142551,
     "minimax_h3/minimax_h3_video_vae_qkv_split_int8_convrot.safetensors": 2811065280,
     "MiniMax-H3-audio_vae_fp32.safetensors": 605429308,
+    "minimax_h3/minimax_h3_latent_upscaler_3d_bf16.safetensors": 690592992,
     "Qwen3-VL-32B-Instruct/config.json": 1474,
     "Qwen3-VL-32B-Instruct/tokenizer.json": 7032403,
     "Qwen3-VL-32B-Instruct/tokenizer_config.json": 11004,
