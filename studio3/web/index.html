@@ -57,7 +57,11 @@
 <form id="videoEditForm" class="panel">
 <p class="muted">Движок: WanGP. Требуется отдельная локальная установка и подготовленные модели. Экспериментальная интеграция, качество проверяется вручную.</p>
 <label>Инструмент<select name="mode"><option value="wardrobe">Примерка одежды · WearAct</option><option value="actor">Замена персонажа · Viggle Animate</option><option value="night">День → ночь · Kiwi Edit</option></select></label>
-<label>Исходный клип · 2–5 секунд<input name="video" type="file" accept="video/mp4,video/quicktime,video/webm,.mkv" required></label>
+<label>Исходное видео · до 120 секунд, 30 МиБ<input name="video" type="file" accept="video/mp4,video/quicktime,video/webm,.mkv" required></label>
+<details id="editTrim"><summary>Выбрать фрагмент для обработки</summary>
+<label><input type="checkbox" name="trim"> Обрезать копию исходника перед генерацией</label>
+<div class="row"><label>Начало, сек<input name="trimStart" type="number" value="0" min="0" step="0.1"></label><label>Длительность, сек<input name="trimLength" type="number" value="4" min="2" max="5" step="0.1"></label></div>
+<p class="muted">Движок обрабатывает только выбранные 2–5 секунд. Оригинал и его звук сохраняются.</p></details>
 <label id="editReferenceLabel">Фото нужной одежды<input name="reference" type="file" accept="image/png,image/jpeg,image/webp"></label>
 <label><input type="checkbox" name="authorized" required> У меня есть права и необходимые согласия на использование материалов</label>
 <label id="editFictional" hidden><input type="checkbox" name="fictional"> Персонаж замены — вымышленный взрослый</label>

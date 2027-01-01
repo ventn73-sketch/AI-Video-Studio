@@ -274,7 +274,7 @@ videoEditForm.onsubmit=e=>{e.preventDefault();attempt(async()=>{
  const f=e.currentTarget;await checkUploads(f);
  const item=await api("/api/video-edits",{mode:f.mode.value,video:await upload(f.video.files[0]),
     reference:f.mode.value==="night"?null:await upload(f.reference.files[0]),
-    authorized:f.authorized.checked,fictional:f.fictional.checked,private:f.private.checked});
+    authorized:f.authorized.checked,fictional:f.fictional.checked,private:f.private.checked,segment:f.trim.checked?{start:Number(f.trimStart.value),length:Number(f.trimLength.value)}:null});
  f.reset();editModeChanged();await enqueue(item.id,"video_edit");
 })};
 $("#revealEdits").onclick=()=>{editsVisible=!editsVisible;$("#revealEdits").textContent=editsVisible?"Скрыть приватные":"Показать приватные";renderVideoEdits()};
@@ -288,6 +288,10 @@ function renderVideoEdits(){
   card.append(el("h2",item.title),el("small",item.state==="completed"?"Требуется визуальная проверка":item.state));
   const src=el("video");src.controls=true;src.preload="none";src.src=media("edits",item.id,item.source);
   card.append(el("p","Исходник"),src);
+  if(item.segment&&item.clip&&item.clip!==item.source){
+    const clip=el("video");clip.controls=true;clip.preload="none";clip.src=media("edits",item.id,item.clip);
+    card.append(el("p","Фрагмент · "+item.segment.start+"–"+(item.segment.start+item.segment.length).toFixed(1)+" с"),clip);
+  }
   for(const r of item.results){
     const v=el("video");v.controls=true;v.preload="none";v.src=media("edits",item.id,r.file);
     card.append(el("p",r.engine+" · "+r.width+"×"+r.height),v);

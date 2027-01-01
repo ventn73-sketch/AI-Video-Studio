@@ -28,6 +28,19 @@ with tempfile.TemporaryDirectory() as root, patch("studio3.settings.on_g",side_e
             errors=[]
             page.on("pageerror",lambda ex:errors.append(str(ex)))
             page.goto("http://127.0.0.1:"+str(server.server_port)+"/")
+            screenshot_dir=os.getenv("STUDIO3_SCREENSHOTS")
+            if screenshot_dir:
+                screenshots=Path(screenshot_dir)
+                screenshots.mkdir(parents=True,exist_ok=True)
+                page.wait_for_load_state("networkidle")
+                page.locator('#createProject input[name="cinema"]').check()
+                page.screenshot(path=str(screenshots/"01-video.png"),full_page=True)
+                page.locator('#createProject input[name="cinema"]').uncheck()
+                for tab,filename in (("photos","02-photo.png"),("characters","03-characters.png"),("videoEdits","04-editor.png")):
+                    page.locator('[data-page="'+tab+'"]').click()
+                    if tab=="videoEdits":
+                        page.locator("#editTrim summary").click()
+                    page.screenshot(path=str(screenshots/filename),full_page=True)
             page.get_by_role("button",name="Фото",exact=False).first.click()
             page.locator("#photoForm textarea").fill("Studio photo smoke")
             page.locator('#photoForm input[name="private"]').check()
@@ -47,13 +60,19 @@ with tempfile.TemporaryDirectory() as root, patch("studio3.settings.on_g",side_e
             page.locator('#videoEditForm select[name="mode"]').select_option("night")
             assert not page.locator("#editReferenceLabel").is_visible()
             source=Path(root)/"smoke.mp4"
-            subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-f","lavfi","-i","color=blue:s=96x64:r=24:d=3","-c:v","libx264","-pix_fmt","yuv420p",str(source)],check=True)
+            subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-f","lavfi","-i","color=blue:s=96x64:r=24:d=7","-c:v","libx264","-pix_fmt","yuv420p",str(source)],check=True)
             page.locator('#videoEditForm input[name="video"]').set_input_files(str(source))
+            if not page.locator("#editTrim").evaluate("(e)=>e.open"):
+                page.locator("#editTrim summary").click()
+            page.locator('#videoEditForm input[name="trim"]').check()
+            page.locator('#videoEditForm input[name="trimStart"]').fill("2")
+            page.locator('#videoEditForm input[name="trimLength"]').fill("3")
             page.locator('#videoEditForm input[name="authorized"]').check()
             page.locator('#videoEditForm button.primary').click()
             page.get_by_role("heading",name="День → ночь").wait_for()
             page.locator('[data-page="queue"]').click()
             page.get_by_text("Проект фото").wait_for()
+            assert worker.store.list("edits")[0]["segment"]=={"start":2,"length":3}
             assert not errors,errors
             browser.close()
             assert {job["action"] for job in worker.store.jobs()}=={"photo_render","render","video_edit"}

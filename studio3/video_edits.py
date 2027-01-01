@@ -41,11 +41,35 @@ def create(store, body):
         if not stream:
             raise ValueError("В файле нет видео")
         seconds = float(info["format"]["duration"])
-        if not math.isfinite(seconds) or not 2 <= seconds <= 5.25:
-            raise ValueError("Для первой версии импортируйте фрагмент от 2 до 5 секунд")
-        item = {"id": ident, "mode": mode, "title": MODES[mode], "source": source,
+        if not math.isfinite(seconds) or not 2 <= seconds <= 120:
+            raise ValueError("Допустим исходный ролик от 2 до 120 секунд, до 30 МиБ")
+        segment = body.get("segment")
+        clip = source
+        if segment is not None:
+            if not isinstance(segment, dict):
+                raise ValueError("Выберите фрагмент")
+            start, length = segment.get("start"), segment.get("length")
+            if (type(start) not in (int,float) or type(length) not in (int,float)
+                    or not math.isfinite(start) or not math.isfinite(length)
+                    or start < 0 or not 2 <= length <= 5 or start + length > seconds + .04):
+                raise ValueError("Длительность фрагмента 2–5 секунд; он должен помещаться в исходнике")
+            clip = uuid.uuid4().hex + ".mp4"
+            # Transcode to make the cut frame-accurate, preserve optional audio.
+            media.run(store.settings, "-ss", start, "-i", folder / source, "-t", length,
+                      "-map", "0:v:0", "-map", "0:a:0?", "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2",
+                      "-c:v", "libx264", "-preset", "fast", "-pix_fmt", "yuv420p",
+                      "-c:a", "aac", "-movflags", "+faststart", folder / clip)
+            measured = media.duration(store.settings, folder / clip)
+            if abs(measured - length) > .25:
+                raise ValueError("Не удалось подготовить фрагмент требуемой длительности")
+            seconds = length
+        elif seconds > 5.25:
+            raise ValueError("Выберите фрагмент от 2 до 5 секунд")
+        item = {"id": ident, "mode": mode, "title": MODES[mode], "source": source, "clip": clip,
                 "reference": ref, "seconds": seconds, "portrait": stream["height"] > stream["width"], "state": "new",
                 "private": body.get("private") is True, "results": [], "error": ""}
+        if segment is not None:
+            item["segment"] = {"start": start, "length": length}
         return store.save("edits", item)
     except BaseException:
         if folder.exists():
@@ -83,7 +107,7 @@ def render(pipeline, ident):
         worker = Path(wangp_worker.__file__).with_suffix(".py")
         if not worker.is_file():
             raise FileNotFoundError("Отсутствует внешний worker WanGP")
-        source = store.asset("edits", ident, item["source"])
+        source = store.asset("edits", ident, item.get("clip") or item["source"])
         reference = store.asset("edits", ident, item["reference"]) if item["reference"] else None
         request = work / "request.json"
         response = work / "result.json"

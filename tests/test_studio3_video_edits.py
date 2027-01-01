@@ -92,6 +92,25 @@ class EditorTests(unittest.TestCase):
         info = media.probe(self.settings, final)
         self.assertTrue(any(s["codec_type"]=="audio" for s in info["streams"]))
 
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg required")
+    def test_trim_preserves_original_and_audio(self):
+        path = Path(self.temp.name) / "long.mp4"
+        media.run(self.settings, "-f", "lavfi", "-i", "testsrc2=s=96x64:r=24:d=8",
+                  "-f", "lavfi", "-i", "sine=frequency=440:duration=8", "-shortest",
+                  "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", path)
+        video={"name":"long.mp4","data":base64.b64encode(path.read_bytes()).decode()}
+        body=dict(mode="night",video=video,authorized=True)
+        for segment in (None,dict(start=7,length=4),dict(start=-1,length=3),dict(start=0,length=6)):
+            with self.assertRaises(ValueError):
+                video_edits.create(self.store,dict(body,segment=segment))
+        p=video_edits.create(self.store,dict(body,segment=dict(start=2,length=3)))
+        original=self.store.asset("edits",p["id"],p["source"])
+        clip=self.store.asset("edits",p["id"],p["clip"])
+        self.assertNotEqual(original,clip)
+        self.assertEqual(original.read_bytes(),path.read_bytes())
+        self.assertAlmostEqual(media.duration(self.settings,clip),3,delta=.15)
+        self.assertTrue(any(s["codec_type"]=="audio" for s in media.probe(self.settings,clip)["streams"]))
+
     def test_worker_uses_local_template_and_checks_availability(self):
         root = Path(self.temp.name)
         work = root / "project" / "run"
