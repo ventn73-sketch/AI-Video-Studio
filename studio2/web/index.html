@@ -11,6 +11,7 @@
 <form id="createProject" class="panel"><label>Идея фильма<textarea name="idea" rows="5" placeholder="Опишите сюжет, героев и настроение..." required></textarea></label>
 <div class="row"><label>Движок<select name="engine"><option value="ltx">LTX-2.5</option><option value="wan">WAN 2.2</option></select></label>
 <label>Длительность, с<input name="duration" type="number" min="4" max="60" value="15"></label></div>
+<div class="row"><label>Формат<select name="aspect"><option value="portrait">9:16 вертикальный</option><option value="landscape">16:9 кино</option></select></label><label><input type="checkbox" name="cinema"> Кинорежим: FLUX-кадры и короткие планы</label></div>
 <label>Персонажи<select name="characters" id="cast" multiple></select></label>
 <label>Голос рассказчика<input name="voice_description" value="Естественный мужской русский голос"></label>
 <div class="row checks"><label><input name="narration" type="checkbox" checked> Озвучка VoxCPM2</label><label><input name="music" type="checkbox"> Музыка ACE-Step</label><label><input name="native_audio" type="checkbox" checked> Звук сцены LTX</label></div>

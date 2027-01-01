@@ -117,8 +117,12 @@ class Store:
         engine = body.get("engine", "ltx")
         if engine not in ("ltx", "wan"):
             raise ValueError("Неизвестный движок")
+        aspect=body.get("aspect","portrait")
+        if aspect not in ("portrait","landscape"):
+            raise ValueError("Неизвестное соотношение сторон")
         item = {"id": uuid.uuid4().hex, "idea": idea, "duration": duration,
                 "engine": engine, "characters": chars, "scenes": [], "state": "new",
+                "aspect":aspect,"cinema":bool(body.get("cinema",False)),
                 "narration": bool(body.get("narration", True)), "music": bool(body.get("music", False)),
                 "native_audio": bool(body.get("native_audio", True)),
                 "voice_description": str(body.get("voice_description", "Тёплый естественный мужской русский голос"))[:1000],

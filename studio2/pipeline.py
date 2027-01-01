@@ -3,7 +3,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import engines,media
+from . import engines,media,keyframes
 from .settings import atomic_json
 from .storage import ident
 from .managed import ManagedServices
@@ -42,6 +42,34 @@ class Pipeline:
         finally:
             self.services.stop_except()
 
+    def prepare_keyframes(self,p,folder,save):
+        if not p.get('cinema') or not any(not s.get('keyframe') or not (folder/s['keyframe']).is_file() for s in p['scenes']):
+            return
+        self.services.ensure('ltx')
+        if not keyframes.available(self.settings):
+            raise RuntimeError('Кинорежим: нужны локальные веса FLUX.2 Klein 4B, Qwen 4B и Flux2 VAE. См. STUDIO2.md.')
+        save('keyframes')
+        size=(1024,576) if p.get('aspect')=='landscape' else (576,1024)
+        for s in p['scenes']:
+            if s.get('keyframe') and (folder/s['keyframe']).is_file():
+                continue
+            chars=[c for c in p['characters'] if c['id'] in s['character_ids']]
+            refs=[]; descriptions=[]
+            for c in chars:
+                if c.get('photo') and len(refs)<4:
+                    refs.append(self.store.asset('characters',c['id'],c['photo']))
+                    descriptions.append(f"Reference image {len(refs)} is {c['name']}: {c['description']}")
+                else:
+                    descriptions.append(c['name']+': '+c['description'])
+            prompt='Photorealistic cinematic film still, grounded physical lighting, natural skin, realistic lens and depth, no subtitles. '+(s.get('keyframe_prompt') or s['prompt'])+'\n'+'\n'.join(descriptions)
+            name=ident(s['id'])+'_key.png'
+            keyframes.generate(self.settings,prompt,folder/name,refs,size)
+            s['keyframe']=name
+            save('keyframes')
+        engines.release_comfy(self.settings)
+        self.services.stop_except()
+        save('planned')
+
     def _execute(self,job):
         id,action=job["project"],job["action"]
         if action=="portrait":
@@ -54,8 +82,12 @@ class Pipeline:
             ref=self.store.asset("characters",id,c["photo"]) if c.get("photo") else None
             self.services.ensure('ltx')
             engines.release_comfy(self.settings)
-            engines.render(self.settings,"ltx","Photorealistic studio portrait, same identity and face as reference, centered, calm expression. "+c["description"],4,old,ref)
-            media.preview(self.settings,old,result)
+            if keyframes.available(self.settings):
+                result=folder/(token+'.png')
+                keyframes.generate(self.settings,'Photorealistic studio portrait, same identity and face as reference, natural skin, centered, neutral expression. '+c['description'],result,[ref] if ref else [],(768,768))
+            else:
+                engines.render(self.settings,"ltx","Photorealistic studio portrait, same identity and face as reference, centered, calm expression. "+c["description"],4,old,ref)
+                media.preview(self.settings,old,result)
             c["portrait"]=result.name
             if not c.get("photo"):
                 c["photo"]=result.name
@@ -88,10 +120,12 @@ class Pipeline:
                 self.services.stop_except()
                 save("planned")
             if action=="plan":
+                self.prepare_keyframes(p,folder,save)
                 return
             if not p["scenes"]:
                 raise ValueError("Сначала создайте раскадровку")
             if action in ("render","auto"):
+                self.prepare_keyframes(p,folder,save)
                 save("video")
                 engines.release_comfy(self.settings)
                 for s in p["scenes"]:
@@ -104,9 +138,14 @@ class Pipeline:
                     if p.get("native_audio") and engine=="ltx" and s.get("sfx"):
                         prompt += "\nNatural diegetic sound: " + s["sfx"]
                     ref=next((self.store.asset("characters",c["id"],c["photo"]) for c in chars if c.get("photo")),None)
+                    if p.get('cinema'):
+                        ref=folder/s['keyframe']
                     name=ident(s["id"])
                     clip=folder/(name+".mp4")
-                    engines.render(self.settings,engine,prompt,s["seconds"],clip,ref)
+                    if p.get('aspect')=='landscape':
+                        engines.render(self.settings,engine,prompt,s['seconds'],clip,ref,size=(1024,576))
+                    else:
+                        engines.render(self.settings,engine,prompt,s['seconds'],clip,ref)
                     media.preview(self.settings,clip,folder/(name+".jpg"))
                     s["clip"],s["preview"]=clip.name,name+".jpg"
                     save("video")
@@ -177,6 +216,8 @@ def edit_scenes(store,id,body):
         ids=item.get("character_ids",s["character_ids"])
         if not prompt or not 2<=seconds<=8 or not isinstance(ids,list) or any(cid not in known for cid in ids):
             raise ValueError("Недопустимая сцена")
+        keyprompt=str(item.get("keyframe_prompt",s.get("keyframe_prompt",prompt)))[:6000]
+        shot=str(item.get("shot",s.get("shot","")))[:100]
         voice=str(item.get("voice",""))[:2000]
         sfx=str(item.get("sfx",s.get("sfx","")))[:1000]
         engine=item.get("engine") or p["engine"]
@@ -184,9 +225,11 @@ def edit_scenes(store,id,body):
             raise ValueError("Неизвестный движок сцены")
         if prompt!=s["prompt"] or seconds!=s["seconds"] or ids!=s["character_ids"] or sfx!=s.get("sfx","") or engine!=(s.get("engine") or p["engine"]):
             s["clip"]=s["preview"]=""
+        if p.get("cinema") and (keyprompt!=s.get("keyframe_prompt") or ids!=s["character_ids"]):
+            s["keyframe"]="";s["clip"]="";s["preview"]=""
         if voice!=s["voice"] or seconds!=s["seconds"] or ids!=s["character_ids"]:
             s["voice_file"]=""
-        s.update(prompt=prompt,seconds=seconds,voice=voice,character_ids=ids,sfx=sfx,engine=engine)
+        s.update(prompt=prompt,seconds=seconds,voice=voice,character_ids=ids,sfx=sfx,engine=engine,keyframe_prompt=keyprompt,shot=shot)
         result.append(s)
     total=sum(s["seconds"] for s in result)
     if total>60:

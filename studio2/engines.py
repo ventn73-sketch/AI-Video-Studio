@@ -41,7 +41,8 @@ def plan(settings, project):
     model = settings.data["qwen_model"] or next((m for m in available if "qwen4" in m.lower().replace("-", "").replace(" ", "")), "")
     if model not in available:
         raise RuntimeError("Запустите Qwen4 на локальном сервере и проверьте его ID в настройках")
-    count = (project["duration"] + 5) // 6
+    cinema = project.get("cinema", False)
+    count = min(12,max(2,(project["duration"]+2)//3)) if cinema else (project["duration"] + 5) // 6
     q, r = divmod(project["duration"], count)
     durations = [q + (i < r) for i in range(count)]
     cast = [{"id": c["id"], "name": c["name"], "description": c["description"]} for c in project["characters"]]
@@ -53,6 +54,13 @@ def plan(settings, project):
         "Для персонажей используй только полученные id. Голос должен умещаться в сцену, не более двух слов в секунду. "
         "Музыка только оригинальная, без копирования произведений. "
     )
+    if cinema:
+        prompt += (" КИНОРЕЖИМ: чередуй общий план для места, средний для действия и крупный план для узнаваемого лица. "
+                   "Каждая короткая сцена имеет собственную, самостоятельную композицию, одинаковый свет, одежду и персонажей. "
+                   "Дополнительно у каждой сцены поле keyframe_prompt: английское описание СТАТИЧЕСКОГО первого кадра, "
+                   "кадрирование, фокусное расстояние, свет, положение персонажей ДО движения. "
+                   "Поле prompt описывает только движение из этого первого кадра, без резких смен места. "
+                   "Поле shot: русский тип плана (общий, средний, крупный, деталь).")
     payload = {"model": model, "messages": [{"role":"system","content":prompt},
                {"role":"user","content":json.dumps({"idea":project["idea"],"cast":cast}, ensure_ascii=False)}],
                "temperature":0.4,"max_tokens":6000,"chat_template_kwargs":{"enable_thinking":False}}
@@ -80,12 +88,15 @@ def plan(settings, project):
         scenes.append({"id": uuid.uuid4().hex, "title": str(shot.get("title") or f"Сцена {index+1}")[:200],
                        "prompt": str(shot["prompt"])[:6000], "seconds": durations[index],
                        "character_ids": ids, "voice": str(shot.get("voice") or "")[:2000],
-                       "sfx": str(shot.get("sfx") or "")[:1000], "clip": "", "preview": "", "voice_file": ""})
+                       "sfx": str(shot.get("sfx") or "")[:1000], "clip": "", "preview": "", "voice_file": "",
+                       "keyframe": "", "keyframe_prompt":str(shot.get("keyframe_prompt") or shot["prompt"])[:6000],
+                       "shot":str(shot.get("shot") or "")[:100]})
     return scenes, str(answer.get("music_prompt") or "Original atmospheric cinematic instrumental")[:1000]
 
 
-def ltx_graph(prompt, duration, filename, image, reference, seed):
+def ltx_graph(prompt, duration, filename, image, reference, seed, size=(576,1024)):
     graph = json.loads((ROOT / "LTX25_FAST_API.json").read_text(encoding="utf-8"))
+    graph["5514:3059"]["inputs"]["width"],graph["5514:3059"]["inputs"]["height"] = size
     graph["5508"]["inputs"]["value"] = prompt
     graph["5509"]["inputs"]["value"] = NEG
     graph["5511"]["inputs"]["value"] = 16
@@ -106,7 +117,7 @@ def ltx_graph(prompt, duration, filename, image, reference, seed):
     return graph
 
 
-def wan_graph(config, prompt, duration, filename, image=None, seed=42):
+def wan_graph(config, prompt, duration, filename, image=None, seed=42, size=(576,1024)):
     """Native two-stage WAN 2.2 14B graph. Use installed checkpoint names, never download."""
     if not all(config.get(x) for x in ("high","low","clip","vae")):
         raise ValueError("Выберите имеющиеся high/low WAN, CLIP и VAE в настройках")
@@ -126,7 +137,7 @@ def wan_graph(config, prompt, duration, filename, image=None, seed=42):
     vae = n(6,"VAELoader",vae_name=config["vae"])
     pos = n(7,"CLIPTextEncode",clip=clip,text=prompt)
     neg = n(8,"CLIPTextEncode",clip=clip,text=NEG)
-    shape = dict(width=576,height=1024,length=(int(duration)*16//4)*4+1,batch_size=1)
+    shape = dict(width=size[0],height=size[1],length=(int(duration)*16//4)*4+1,batch_size=1)
     if image:
         ref=n(9,"LoadImage",image=image)
         n(10,"WanImageToVideo",positive=pos,negative=neg,vae=vae,start_image=ref,**shape)
@@ -185,7 +196,9 @@ def release_comfy(settings):
             pass
 
 
-def render(settings, engine_id, prompt, seconds, dest, reference=None, timeout=3600):
+def render(settings, engine_id, prompt, seconds, dest, reference=None, timeout=3600, size=(576,1024)):
+    if size not in ((576,1024),(1024,576)):
+        raise ValueError("Неподдерживаемый формат видео")
     config = settings.data["engines"][engine_id]
     url = local(config["url"])
     folder = on_g(Path(config["input"]))
@@ -210,8 +223,8 @@ def render(settings, engine_id, prompt, seconds, dest, reference=None, timeout=3
                                chunk(b"IDAT",zlib.compress((b"\0"+b"\x80"*192)*64))+chunk(b"IEND",b""))
             image = copied.name
         seed = random.SystemRandom().randrange(2**32)
-        graph = (ltx_graph(prompt,seconds,"Studio2_"+token,image,bool(reference),seed)
-                 if engine_id == "ltx" else wan_graph(config,prompt,seconds,"Studio2_"+token,image,seed))
+        graph = (ltx_graph(prompt,seconds,"Studio2_"+token,image,bool(reference),seed,size)
+                 if engine_id == "ltx" else wan_graph(config,prompt,seconds,"Studio2_"+token,image,seed,size))
         validate_graph(graph,req(url+"/object_info",timeout=30))
         response = req(url+"/prompt",{"prompt":graph},timeout=60)
         id = response.get("prompt_id")

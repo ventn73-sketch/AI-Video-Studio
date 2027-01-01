@@ -28,11 +28,12 @@ def preview(settings, video, dest):
     run(settings,"-i",video,"-frames:v",1,"-vf","scale=288:-2",dest)
 
 
-def clip_normalize(settings,source,seconds,dest):
+def clip_normalize(settings,source,seconds,dest,size=(576,1024)):
     actual=duration(settings,source)
     if actual < seconds-0.75:
         raise RuntimeError(f"Клип слишком короткий: {actual:.2f} вместо {seconds} с")
-    run(settings,"-i",source,"-an","-vf","scale=576:1024:force_original_aspect_ratio=decrease,pad=576:1024:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,tpad=stop_mode=clone:stop_duration=0.75",
+    w,h=size
+    run(settings,"-i",source,"-an","-vf",f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,tpad=stop_mode=clone:stop_duration=0.75",
         "-t",seconds,"-c:v","libx264","-preset","fast","-pix_fmt","yuv420p",dest)
 
 
@@ -53,13 +54,14 @@ def voice_normalize(settings,source,seconds,dest):
 
 def export(settings,project,folder):
     total=sum(x["seconds"] for x in project["scenes"])
+    size=(1024,576) if project.get("aspect")=="landscape" else (576,1024)
     video_parts=[]
     voice_parts=[]
     ambient_parts=[]
     for i,scene in enumerate(project["scenes"]):
         vp=folder/f"edit_{i:02d}.mp4"
         ap=folder/f"edit_{i:02d}.wav"
-        clip_normalize(settings,folder/scene["clip"],scene["seconds"],vp)
+        clip_normalize(settings,folder/scene["clip"],scene["seconds"],vp,size)
         voice_normalize(settings,folder/scene["voice_file"] if scene.get("voice_file") else None,scene["seconds"],ap)
         video_parts.append(vp)
         voice_parts.append(ap)
@@ -99,14 +101,14 @@ def export(settings,project,folder):
     out=folder/"final.pending.mp4"
     run(settings,*args,"-filter_complex",filtergraph,"-map","0:v:0","-map","[out]","-t",total,
         "-c:v","copy","-c:a","aac","-b:a","192k","-movflags","+faststart",out)
-    report=quality(settings,out,total)
+    report=quality(settings,out,total,size)
     final=folder/"final.mp4"
     out.replace(final)
     report["file"]=final.name
     return final,report
 
 
-def quality(settings,path,expected):
+def quality(settings,path,expected,size=(576,1024)):
     info=probe(settings,path)
     videos=[s for s in info["streams"] if s["codec_type"]=="video"]
     audio=[s for s in info["streams"] if s["codec_type"]=="audio"]
@@ -114,7 +116,7 @@ def quality(settings,path,expected):
         raise RuntimeError("QC: отсутствует видео или аудио")
     v=videos[0]
     sec=float(info["format"]["duration"])
-    if (v["width"],v["height"])!=(576,1024) or abs(sec-expected)>.3 or v["codec_name"]!="h264":
+    if (v["width"],v["height"])!=size or abs(sec-expected)>.3 or v["codec_name"]!="h264":
         raise RuntimeError(f"QC: неверный формат или длительность ({sec:.2f} с)")
     # Decode while measuring long black/frozen/silent intervals. These can be
     # deliberate artistic choices, so expose them as review flags, not failures.
