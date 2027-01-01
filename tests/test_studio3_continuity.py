@@ -1,7 +1,6 @@
 import base64
 import json
 import shutil
-import sqlite3
 import tempfile
 import unittest
 import uuid
@@ -104,7 +103,7 @@ class ReferenceTests(unittest.TestCase):
             cont.choose(self.store,dict(id=self.pid))
 
     def test_legacy_queue(self):
-        with sqlite3.connect(self.store.db) as db:
+        with self.store.connect() as db:
             db.execute("ALTER TABLE jobs DROP COLUMN scene")
         store=Store(self.cfg)
         store.enqueue(self.pid,"plan")
