@@ -6,6 +6,7 @@ from pathlib import Path
 from . import engines,media
 from .settings import atomic_json
 from .storage import ident
+from .managed import ManagedServices
 
 
 class Pipeline:
@@ -13,6 +14,7 @@ class Pipeline:
         self.settings=settings
         self.store=store
         self.stop=threading.Event()
+        self.services=ManagedServices(settings)
 
     def start(self):
         self.thread=threading.Thread(target=self.loop,daemon=True)
@@ -30,7 +32,17 @@ class Pipeline:
             except Exception as exc:
                 self.store.finish(job["id"],"failed",str(exc)[:4000])
 
+    def shutdown(self):
+        self.stop.set()
+        self.services.close()
+
     def execute(self,job):
+        try:
+            return self._execute(job)
+        finally:
+            self.services.stop_except()
+
+    def _execute(self,job):
         id,action=job["project"],job["action"]
         if action=="portrait":
             c=self.store.get("characters",id)
@@ -40,6 +52,7 @@ class Pipeline:
             old=folder/(token+".mp4")
             result=folder/(token+".jpg")
             ref=self.store.asset("characters",id,c["photo"]) if c.get("photo") else None
+            self.services.ensure('ltx')
             engines.release_comfy(self.settings)
             engines.render(self.settings,"ltx","Photorealistic studio portrait, same identity and face as reference, centered, calm expression. "+c["description"],4,old,ref)
             media.preview(self.settings,old,result)
@@ -70,7 +83,9 @@ class Pipeline:
                 if any(s.get("clip") for s in p["scenes"]):
                     raise ValueError("Создайте новый проект для новой раскадровки")
                 save("planning")
+                self.services.ensure('qwen')
                 p["scenes"],p["music_prompt"]=engines.plan(self.settings,p)
+                self.services.stop_except()
                 save("planned")
             if action=="plan":
                 return
@@ -85,6 +100,7 @@ class Pipeline:
                     chars=[c for c in p["characters"] if c["id"] in s["character_ids"]]
                     prompt=s["prompt"]+"\n"+"\n".join(c["description"] for c in chars)
                     engine=s.get("engine") or p["engine"]
+                    self.services.ensure(engine)
                     if p.get("native_audio") and engine=="ltx" and s.get("sfx"):
                         prompt += "\nNatural diegetic sound: " + s["sfx"]
                     ref=next((self.store.asset("characters",c["id"],c["photo"]) for c in chars if c.get("photo")),None)
@@ -95,6 +111,7 @@ class Pipeline:
                     s["clip"],s["preview"]=clip.name,name+".jpg"
                     save("video")
                 engines.release_comfy(self.settings)
+                self.services.stop_except()
                 save("voice")
                 if p["narration"]:
                     for s in p["scenes"]:
@@ -116,7 +133,9 @@ class Pipeline:
                         save("voice")
                 if p["music"] and not p.get("music_file"):
                     save("music")
+                    self.services.ensure('ace')
                     p["music_file"]=engines.music(self.settings,p["music_prompt"],max(10,p["duration"]),folder/"music.wav").name
+                    self.services.stop_except()
                     save("music")
             if any(not s.get("clip") or not (folder/s["clip"]).is_file() for s in p["scenes"]):
                 raise ValueError("Сначала сгенерируйте все сцены")

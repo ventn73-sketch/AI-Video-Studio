@@ -42,6 +42,7 @@ def defaults():
     vox = Path(r"G:\автовидео\tools\voxcpm2")
     interpreter=first_existing((vox/"venv"/"Scripts"/"python.exe",vox/"Scripts"/"python.exe"))
     return {
+        "managed_services": False,
         "qwen_url": "http://127.0.0.1:1235/v1",
         "qwen_model": "",
         "ace_url": "http://127.0.0.1:8001",
@@ -74,7 +75,7 @@ class Settings:
         self.file = self.home / "settings.json"
         self.data = defaults()
         if self.file.is_file():
-            self.data = json.loads(self.file.read_text(encoding="utf-8"))
+            self.data.update(json.loads(self.file.read_text(encoding="utf-8")))
         self.validate(self.data)
         for folder in ("characters", "projects", "cache", "logs", "temp"):
             (self.home / folder).mkdir(exist_ok=True)
@@ -83,6 +84,8 @@ class Settings:
 
     @staticmethod
     def validate(data):
+        if type(data.get('managed_services',False)) is not bool:
+            raise ValueError('Автозапуск: ожидается логический параметр')
         local(data["qwen_url"])
         local(data["ace_url"])
         for engine in data["engines"].values():

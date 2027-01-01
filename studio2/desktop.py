@@ -77,7 +77,7 @@ def start_desktop(settings, port=8787, smoke=False):
         if smoke and result != [True]:
             raise RuntimeError("Native smoke failed: " + str(result))
     finally:
-        worker.stop.set()
+        worker.shutdown()
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)

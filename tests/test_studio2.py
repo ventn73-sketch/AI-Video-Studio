@@ -179,17 +179,18 @@ class Studio2Tests(unittest.TestCase):
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
         base=f"http://127.0.0.1:{server.server_port}"
-        with urllib.request.urlopen(base) as r:
+        direct=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with direct.open(base) as r:
             source=r.read().decode()
         token=re.search(r'name="studio-token" content="([^"]+)"',source)[1]
-        with urllib.request.urlopen(base+"/api/state") as r:
+        with direct.open(base+"/api/state") as r:
             self.assertEqual(json.load(r)["projects"],[])
         body=json.dumps({"idea":"Тест","duration":10}).encode()
         with self.assertRaises(urllib.error.HTTPError) as exc:
-            urllib.request.urlopen(urllib.request.Request(base+"/api/projects",data=body))
+            direct.open(urllib.request.Request(base+"/api/projects",data=body))
         self.assertEqual(exc.exception.code,403)
         request=urllib.request.Request(base+"/api/projects",data=body,headers={"X-Studio-Token":token,"Content-Type":"application/json"})
-        with urllib.request.urlopen(request) as r:
+        with direct.open(request) as r:
             self.assertEqual(json.load(r)["idea"],"Тест")
 
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),"FFmpeg required")

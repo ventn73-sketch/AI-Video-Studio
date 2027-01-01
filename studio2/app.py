@@ -170,7 +170,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        worker.stop.set()
+        worker.shutdown()
         server.server_close()
 
 
