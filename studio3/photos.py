@@ -1,6 +1,7 @@
 """Local image workspace. Explicit imports, non-destructive outputs."""
 from __future__ import annotations
 
+import base64
 import secrets
 import uuid
 from pathlib import Path
@@ -27,6 +28,23 @@ def create(store, body):
     refs = body.get("refs",[])
     if not isinstance(refs,list) or len(refs)>4:
         raise ValueError("До четырёх референсов")
+    # Only explicit selections from the studio's own library. Never scan disks.
+    character_id = body.get("character_id")
+    character_refs = []
+    if character_id:
+        if body.get("reference_authorized") is not True:
+            raise ValueError("Подтвердите право на использование референсов персонажа")
+        character = store.get("characters", character_id)
+        names = [character.get(k) for k in ("photo", "angle", "profile")]
+        if not names[0]:
+            raise ValueError("Добавьте основное фото персонажа в библиотеке")
+        for name in filter(None, names):
+            ref = store.asset("characters", character_id, name)
+            if ref.suffix.lower() not in IMAGE_EXTS or ref.stat().st_size > 30 * 1024 * 1024:
+                raise ValueError("Неверный файл референса персонажа")
+            character_refs.append(ref)
+        if len(character_refs) + len(refs) > 4:
+            raise ValueError("Не более четырёх референсов вместе с ракурсами персонажа")
     seed = body.get("seed")
     if seed is None:
         seed = secrets.randbits(32)
@@ -35,7 +53,14 @@ def create(store, body):
     pid = uuid.uuid4().hex
     item = dict(id=pid, prompt=prompt, aspect=aspect, engine="flux2", seed=seed,
                 private=bool(body.get("private")), refs=[], results=[], state="new",error="")
-    item["refs"] = [input_image(store,"photos",pid,r) for r in refs]
+    # Snapshot the chosen references so later library edits cannot change a job.
+    item["refs"] = [
+        input_image(store,"photos",pid,dict(name=r.name,data=base64.b64encode(r.read_bytes()).decode("ascii")))
+        for r in character_refs
+    ]
+    item["refs"].extend(input_image(store,"photos",pid,r) for r in refs)
+    if character_id:
+        item["character_id"] = character_id
     return store.save("photos",item)
 
 

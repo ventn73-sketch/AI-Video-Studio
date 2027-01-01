@@ -31,7 +31,9 @@
 <div class="row"><button id="saveScenes">Сохранить монтаж</button><button id="render" class="primary">▶ Создать видео</button><button id="export">Экспорт MP4</button></div></div><div id="preview" class="panel"></div></div></section>
 <section id="photos" class="page" hidden><h1>Фото</h1>
 <form id="photoForm" class="panel"><label>Что создать или изменить<textarea name="prompt" rows="4" maxlength="6000" placeholder="Опишите изображение или изменение исходного фото" required></textarea></label>
-<label>Референсы · до 4 файлов<input name="refs" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+<label>Персонаж из библиотеки · необязательно<select name="character_id" id="photoCharacter"><option value="">Без персонажа</option></select></label>
+<label id="photoReferenceConsent" hidden><input type="checkbox" name="reference_authorized"> У меня есть права и необходимые согласия на использование референсов персонажа</label>
+<label>Референсы · до 4 вместе с ракурсами персонажа<input name="refs" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
 <div class="row"><label>Движок<select name="engine"><option value="flux2">FLUX.2 Klein 4B</option></select></label><label>Формат<select name="aspect"><option value="square">1:1 Квадрат</option><option value="landscape">16:9</option><option value="portrait">9:16</option></select></label></div>
 <label><input type="checkbox" name="private"> Скрывать предпросмотр и описание в общей библиотеке</label>
 <details><summary>Дополнительные параметры</summary><label>Seed (пусто — случайный)<input name="seed" type="number" min="0" max="4294967295"></label></details>

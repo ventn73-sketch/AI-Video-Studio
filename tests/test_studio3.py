@@ -42,6 +42,21 @@ class Studio3Tests(unittest.TestCase):
         self.assertEqual(ref.read_bytes(),b"fixture")
         self.assertEqual(final["state"],"completed")
 
+    def test_photo_reuses_authorized_character_and_snapshots_refs(self):
+        c=self.store.character(dict(name="Fictional explorer",description="Raincoat",photo=self.img,angle=self.img))
+        data=dict(prompt="Portrait in a mountain landscape",character_id=c["id"],refs=[self.img])
+        with self.assertRaises(ValueError):
+            photos.create(self.store,data)
+        p=photos.create(self.store,dict(data,reference_authorized=True))
+        self.assertEqual(p["character_id"],c["id"])
+        self.assertEqual(len(p["refs"]),3)
+        self.assertEqual(len(set(p["refs"])),3)
+        self.assertEqual(self.store.asset("photos",p["id"],p["refs"][0]).read_bytes(),b"fixture")
+        self.store.asset("characters",c["id"],c["photo"]).write_bytes(b"changed")
+        self.assertEqual(self.store.asset("photos",p["id"],p["refs"][0]).read_bytes(),b"fixture")
+        with self.assertRaises(ValueError):
+            photos.create(self.store,dict(data,reference_authorized=True,refs=[self.img]*3))
+
     def test_photo_rejects_bad_inputs(self):
         for data in (dict(prompt=""),dict(prompt="a",refs=[self.img]*5),dict(prompt="a",seed=-1),
                      dict(prompt="a",engine="unknown"),dict(prompt="a",refs=[dict(name="evil.wav",data="YQ==")])):
