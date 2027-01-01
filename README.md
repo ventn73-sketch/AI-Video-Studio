@@ -1,5 +1,7 @@
 # AI Video Studio
 
+**Development branch 2.0:** [Русская инструкция](STUDIO2.md). Launch via `python -m studio2.app` on a configured local machine. Original launcher remains compatible.
+
 A Windows desktop and command-line tool for planning and producing three-scene vertical videos. The pipeline uses a local language model, ComfyUI, VoxCPM2 narration and FFmpeg. The Russian-language launcher provides a persistent job queue, character descriptions and optional local audio tracks.
 
 ## Try it offline

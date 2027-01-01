@@ -24,10 +24,13 @@ def main() -> int:
         str(model_dir), load_denoiser=False, local_files_only=True,
         optimize=False, device="cuda",
     )
+    kwargs = {}
+    if request.get("reference_wav_path"):
+        kwargs["reference_wav_path"] = request["reference_wav_path"]
     audio = model.generate(
         text=f"({description}){text}", cfg_value=float(request.get("cfg_value", 2.0)),
         inference_timesteps=int(request.get("inference_timesteps", 10)),
-        normalize=False, denoise=False, retry_badcase=False,
+        normalize=False, denoise=False, retry_badcase=False, **kwargs,
     )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     sf.write(str(output_path), audio, model.tts_model.sample_rate, subtype="PCM_16")

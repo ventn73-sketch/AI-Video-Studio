@@ -1,0 +1,148 @@
+from __future__ import annotations
+import threading
+import time
+from pathlib import Path
+
+from . import engines,media
+from .settings import atomic_json
+from .storage import ident
+
+
+class Pipeline:
+    def __init__(self, settings, store):
+        self.settings=settings
+        self.store=store
+        self.stop=threading.Event()
+
+    def start(self):
+        self.thread=threading.Thread(target=self.loop,daemon=True)
+        self.thread.start()
+
+    def loop(self):
+        while not self.stop.is_set():
+            job=self.store.claim()
+            if not job:
+                self.stop.wait(.6)
+                continue
+            try:
+                self.execute(job)
+                self.store.finish(job["id"],"completed")
+            except Exception as exc:
+                self.store.finish(job["id"],"failed",str(exc)[:4000])
+
+    def execute(self,job):
+        id,action=job["project"],job["action"]
+        if action=="portrait":
+            c=self.store.get("characters",id)
+            folder=self.store.directory("characters",id)
+            old=folder/"portrait.mp4"
+            engines.release_comfy(self.settings)
+            engines.render(self.settings,"ltx","Photorealistic studio portrait, centered, still pose, "+c["description"],4,old)
+            media.preview(self.settings,old,folder/"portrait.png")
+            c["photo"]="portrait.png"
+            self.store.save("characters",c)
+            return
+        p=self.store.get("projects",id)
+        folder=self.store.directory("projects",id)
+        def save(state):
+            p["state"]=state
+            self.store.save("projects",p)
+        try:
+            p["error"]=""
+            if action in ("plan","auto") and (not p["scenes"] or action=="plan"):
+                if any(s.get("clip") for s in p["scenes"]):
+                    raise ValueError("Создайте новый проект для новой раскадровки")
+                save("planning")
+                p["scenes"],p["music_prompt"]=engines.plan(self.settings,p)
+                save("planned")
+            if action=="plan":
+                return
+            if not p["scenes"]:
+                raise ValueError("Сначала создайте раскадровку")
+            if action in ("render","auto"):
+                save("video")
+                engines.release_comfy(self.settings)
+                for s in p["scenes"]:
+                    if s.get("clip") and (folder/s["clip"]).is_file():
+                        continue
+                    chars=[c for c in p["characters"] if c["id"] in s["character_ids"]]
+                    prompt=s["prompt"]+"\n"+"\n".join(c["description"] for c in chars)
+                    ref=next((self.store.asset("characters",c["id"],c["photo"]) for c in chars if c.get("photo")),None)
+                    name=ident(s["id"])
+                    clip=folder/(name+".mp4")
+                    engines.render(self.settings,p["engine"],prompt,s["seconds"],clip,ref)
+                    media.preview(self.settings,clip,folder/(name+".jpg"))
+                    s["clip"],s["preview"]=clip.name,name+".jpg"
+                    save("video")
+                engines.release_comfy(self.settings)
+                save("voice")
+                if p["narration"]:
+                    for s in p["scenes"]:
+                        if not s["voice"].strip() or (s.get("voice_file") and (folder/s["voice_file"]).is_file()):
+                            continue
+                        name=ident(s["id"])
+                        dest=folder/(name+".wav")
+                        # A single visible cast member can use its own voice. Multiple characters
+                        # retain narrator unless the scene is specifically authored for one.
+                        chars=[c for c in p["characters"] if c["id"] in s["character_ids"]]
+                        c=chars[0] if len(chars)==1 else {}
+                        ref=self.store.asset("characters",c["id"],c["voice"]) if c.get("voice") else None
+                        description=c.get("voice_description") or p["voice_description"]
+                        engines.voice(self.settings,s["voice"],description,dest,ref)
+                        # Catch overly long speech before proceeding to export.
+                        if media.duration(self.settings,dest)>s["seconds"]*1.35:
+                            raise RuntimeError("Сократите озвучку сцены: "+s["title"])
+                        s["voice_file"]=dest.name
+                        save("voice")
+                if p["music"] and not p.get("music_file"):
+                    save("music")
+                    p["music_file"]=engines.music(self.settings,p["music_prompt"],max(10,p["duration"]),folder/"music.wav").name
+                    save("music")
+            if any(not s.get("clip") for s in p["scenes"]):
+                raise ValueError("Сначала сгенерируйте все сцены")
+            save("export")
+            final,report=media.export(self.settings,p,folder)
+            atomic_json(folder/"qc.json",report)
+            p["qc"],p["final"]=report,final.name
+            save("completed")
+        except Exception as exc:
+            p["error"]=str(exc)[:4000]
+            save("failed")
+            raise
+
+
+def edit_scenes(store,id,body):
+    if store.active(id):
+        raise ValueError("Дождитесь завершения задачи")
+    p=store.get("projects",id)
+    by_id={s["id"]:s for s in p["scenes"]}
+    scenes=body["scenes"]
+    if not isinstance(scenes,list) or not scenes or len(scenes)>12:
+        raise ValueError("Нужно 1–12 сцен")
+    result=[]
+    known={c["id"] for c in p["characters"]}
+    used=set()
+    for item in scenes:
+        id2=ident(item["id"])
+        if id2 not in by_id or id2 in used:
+            raise ValueError("Неизвестная или повторная сцена")
+        used.add(id2)
+        s=by_id[id2]
+        prompt=str(item["prompt"]).strip()[:6000]
+        seconds=int(item["seconds"])
+        ids=item.get("character_ids",s["character_ids"])
+        if not prompt or not 2<=seconds<=8 or not isinstance(ids,list) or any(cid not in known for cid in ids):
+            raise ValueError("Недопустимая сцена")
+        voice=str(item.get("voice",""))[:2000]
+        if prompt!=s["prompt"] or seconds!=s["seconds"] or ids!=s["character_ids"]:
+            s["clip"]=s["preview"]=""
+        if voice!=s["voice"] or seconds!=s["seconds"] or ids!=s["character_ids"]:
+            s["voice_file"]=""
+        s.update(prompt=prompt,seconds=seconds,voice=voice,character_ids=ids)
+        result.append(s)
+    total=sum(s["seconds"] for s in result)
+    if total>60:
+        raise ValueError("Лимит проекта 60 секунд")
+    p.update(scenes=result,duration=total,final="",state="planned",error="")
+    p.pop("qc",None)
+    return store.save("projects",p)
