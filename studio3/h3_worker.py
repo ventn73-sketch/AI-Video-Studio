@@ -53,6 +53,8 @@ def task_settings(request, session, seed):
     settings.update(model_type=model,prompt=request["prompt"],video_length=f'{request["seconds"]}s',
                     resolution="480x832" if request.get("portrait") else "832x480",
                     seed=seed,prompt_enhancer="",config=CONFIG,batch_size=1)
+    # Treat a structured multi-line Context-IR prompt as one generation task.
+    settings["multi_prompts_gen_type"]="FG"
     settings["image_prompt_type"]=""
     settings["video_prompt_type"]=""
     refs=request["refs"]
