@@ -14,6 +14,7 @@ from .settings import Settings,local
 from .storage import Store
 from .pipeline import Pipeline,edit_scenes
 from .engines import req
+from . import actor_swap
 
 WEB=Path(__file__).parent/"web"
 MAX_JSON=44*1024*1024
@@ -44,12 +45,14 @@ def build_server(settings,port=8787):
                 return self.respond(403,{"error":"Локальный доступ"})
             try:
                 path=urlsplit(self.path).path
-                if path in ("/","/app.js","/style.css"):
-                    file=WEB/({"/":"index.html","/app.js":"app.js","/style.css":"style.css"}[path])
+                if path in ("/","/app.js","/style.css","/actor-swap","/actor-swap.js"):
+                    file=WEB/({"/":"index.html","/app.js":"app.js","/style.css":"style.css","/actor-swap":"actor-swap.html","/actor-swap.js":"actor-swap.js"}[path])
                     data=file.read_bytes()
-                    if path=="/":
+                    if path in ("/","/actor-swap"):
                         data=data.replace(b"__TOKEN__",token.encode())
                     return self.respond(200,data,mimetypes.guess_type(file)[0]+"; charset=utf-8")
+                if path=="/api/actor-swap":
+                    return self.respond(200,{"items":store.list("actorswap")})
                 if path=="/api/state":
                     return self.respond(200,{"projects":store.list("projects"),"characters":store.list("characters"),"jobs":store.jobs(),"settings":settings.data})
                 if path=="/api/status":
@@ -119,7 +122,11 @@ def build_server(settings,port=8787):
                 if not isinstance(body,dict):
                     raise ValueError("Неверный JSON")
                 path=urlsplit(self.path).path
-                if path=="/api/characters":
+                if path=="/api/actor-swap/create":
+                    result=actor_swap.create(store,body)
+                elif path=="/api/actor-swap/render":
+                    result=actor_swap.configure(store,body)
+                elif path=="/api/characters":
                     result=store.character(body)
                 elif path=="/api/projects":
                     result=store.project(body)

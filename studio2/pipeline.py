@@ -3,7 +3,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import engines,media,keyframes
+from . import engines,media,keyframes,actor_swap
 from .settings import atomic_json
 from .storage import ident
 from .managed import ManagedServices
@@ -103,6 +103,11 @@ class Pipeline:
             engines.voice(self.settings,"Привет! Это мой голос. Готов сниматься в вашем фильме.",c["voice_description"],dest,ref)
             c["voice_preview"]=dest.name
             self.store.save("characters",c)
+            return
+        if action in ('swap_scan','swap_render'):
+            self.services.stop_except()
+            engines.release_comfy(self.settings)
+            actor_swap.execute(self.settings,self.store,id,action)
             return
         p=self.store.get("projects",id)
         folder=self.store.directory("projects",id)

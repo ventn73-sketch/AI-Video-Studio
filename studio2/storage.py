@@ -43,7 +43,7 @@ class Store:
             db.close()
 
     def directory(self, group, id):
-        if group not in ("characters", "projects"):
+        if group not in ("characters", "projects", "actorswap"):
             raise ValueError("Неверная папка")
         return self.root / group / ident(id)
 
@@ -135,9 +135,9 @@ class Store:
 
     def enqueue(self, project, action):
         ident(project)
-        if action not in {"plan", "render", "auto", "export", "portrait", "voice_preview"}:
+        if action not in {"plan", "render", "auto", "export", "portrait", "voice_preview", "swap_scan", "swap_render"}:
             raise ValueError("Неизвестная задача")
-        self.get("characters" if action in ("portrait","voice_preview") else "projects", project)
+        self.get("actorswap" if action in ("swap_scan","swap_render") else "characters" if action in ("portrait","voice_preview") else "projects", project)
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             if db.execute("SELECT 1 FROM jobs WHERE project=? AND state IN ('queued','running')", (project,)).fetchone():
