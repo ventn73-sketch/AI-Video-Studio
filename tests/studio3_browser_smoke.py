@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as root, patch("studio3.settings.on_g",side_e
                 page.locator('#createProject input[name="cinema"]').check()
                 page.screenshot(path=str(screenshots/"01-video.png"),full_page=True)
                 page.locator('#createProject input[name="cinema"]').uncheck()
-                for tab,filename in (("photos","02-photo.png"),("characters","03-characters.png"),("videoEdits","04-editor.png")):
+                for tab,filename in (("photos","02-photo.png"),("characters","03-characters.png"),("videoEdits","04-editor.png"),("h3","05-h3.png")):
                     page.locator('[data-page="'+tab+'"]').click()
                     if tab=="videoEdits":
                         page.locator("#editTrim summary").click()
@@ -79,12 +79,17 @@ with tempfile.TemporaryDirectory() as root, patch("studio3.settings.on_g",side_e
             page.locator('#videoEditForm input[name="authorized"]').check()
             page.locator('#videoEditForm button.primary').click()
             page.get_by_role("heading",name="День → ночь").wait_for()
+            page.locator('[data-page="h3"]').click()
+            page.locator('#h3Form textarea').fill("A lantern at a fictional railway station")
+            page.locator('#h3Form input[name="synthetic_notice"]').check()
+            page.locator('#h3Form button.primary').click()
+            page.get_by_role("heading",name="MiniMax H3 FL2VA 33B (INT8)").wait_for()
             page.locator('[data-page="queue"]').click()
             page.get_by_text("Проект видеоредактора").wait_for()
             assert worker.store.list("edits")[0]["segment"]=={"start":2,"length":3}
             assert not errors,errors
             browser.close()
-            assert {job["action"] for job in worker.store.jobs()}=={"photo_render","render","video_edit"}
+            assert {job["action"] for job in worker.store.jobs()}=={"photo_render","render","video_edit","h3_render"}
     finally:
         server.shutdown()
         server.server_close()

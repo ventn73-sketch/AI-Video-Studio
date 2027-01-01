@@ -45,7 +45,7 @@ class Store:
             db.close()
 
     def directory(self, group, id):
-        if group not in ("characters", "projects", "photos", "edits"):
+        if group not in ("characters", "projects", "photos", "edits", "h3"):
             raise ValueError("Неверная папка")
         return self.root / group / ident(id)
 
@@ -152,9 +152,9 @@ class Store:
 
     def enqueue(self, project, action, scene=""):
         ident(project)
-        if action not in {"plan", "render", "auto", "export", "portrait", "voice_preview", "frame", "take", "photo_render", "video_edit"}:
+        if action not in {"plan", "render", "auto", "export", "portrait", "voice_preview", "frame", "take", "photo_render", "video_edit", "h3_render"}:
             raise ValueError("Неизвестная задача")
-        data = self.get("edits" if action=="video_edit" else "photos" if action=="photo_render" else "characters" if action in ("portrait","voice_preview") else "projects", project)
+        data = self.get("h3" if action=="h3_render" else "edits" if action=="video_edit" else "photos" if action=="photo_render" else "characters" if action in ("portrait","voice_preview") else "projects", project)
         if action in {"frame", "take"}:
             from .continuity import find_scene
             shot = find_scene(data, scene)

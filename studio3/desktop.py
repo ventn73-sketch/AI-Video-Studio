@@ -22,6 +22,9 @@ class DesktopBridge:
     def open_project_folder(self, project_id):
         return self._open_folder("projects", project_id)
 
+    def open_h3_folder(self, project_id):
+        return self._open_folder("h3", project_id)
+
     def open_photo_folder(self, project_id):
         return self._open_folder("photos", project_id)
 

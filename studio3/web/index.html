@@ -3,7 +3,7 @@
 <meta name="studio-token" content="__TOKEN__"><title>AI Video Studio 3.0</title><link rel="stylesheet" href="/style.css"></head>
 <body><header><div class="brand"><span>◆</span> AI VIDEO STUDIO <b>3.0</b></div><span class="badge">ЛОКАЛЬНАЯ СТУДИЯ</span><button id="libraryLock" type="button">Библиотека · PIN</button></header>
 <div class="layout"><aside><p class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</p>
-<button data-page="project" class="nav active">▣  Видео</button><button data-page="photos" class="nav">▧  Фото</button><button data-page="characters" class="nav">♙  Персонажи</button>
+<button data-page="project" class="nav active">▣  Видео</button><button data-page="h3" class="nav">◆  MiniMax H3</button><button data-page="photos" class="nav">▧  Фото</button><button data-page="characters" class="nav">♙  Персонажи</button>
 <button data-page="wardrobe" class="nav">♢  Примерка одежды</button><button data-page="videoEdits" class="nav">✂  Видеоредактор</button>
 <button data-page="queue" class="nav">≡  Очередь</button><button data-page="settings" class="nav">⚙  Настройки</button>
 <h4>МОИ ПРОЕКТЫ</h4><div id="projects"></div><button id="newProject">＋ Новый проект</button></aside>
@@ -29,6 +29,17 @@
 <div class="row"><button type="submit" name="action" value="plan" class="secondary">Создать раскадровку</button><button type="submit" name="action" value="auto" class="primary">▶ Автоматический фильм</button></div></form>
 <div id="editor" hidden><div class="panel"><div id="projectInfo"></div><div id="timeline" class="timeline"></div><div id="storyboard" class="storyboard"></div>
 <div class="row"><button id="saveScenes">Сохранить монтаж</button><button id="render" class="primary">▶ Создать видео</button><button id="export">Экспорт MP4</button></div></div><div id="preview" class="panel"></div></div></section>
+<section id="h3" class="page" hidden><h1>MiniMax H3 · кино</h1>
+<p class="muted">Powered by WanGP · локальный offline-движок. H3 33B и FastH3 Omni 20B. GPU-приёмка на RTX 5070 обязательна, качество проверяется вручную.</p>
+<form id="h3Form" class="panel">
+<label>Версия<select name="mode"><option value="quality">H3 FL2VA 33B · качество</option><option value="fast">FastH3 Omni 20B · NVFP4 RTX 50xx</option></select></label>
+<label>Сцена, движение, звук и камера<textarea maxlength="6000" name="prompt" rows="5" required></textarea></label>
+<label id="h3RefLabel">Начальный и последний кадры (необязательно, до двух)<input name="refs" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+<label><input type="checkbox" name="authorized"> Права и необходимые согласия на референсы подтверждены</label>
+<label><input type="checkbox" name="synthetic_notice" required> Соблюдаю лицензию модели MiniMax H3. Результат маркируется как созданный ИИ.</label>
+<div class="row"><label>Длительность, с<input type="number" min="4" max="8" value="5" name="seconds" required></label><label>Формат<select name="aspect"><option value="landscape">Кино 16:9</option><option value="portrait">Вертикальный 9:16</option></select></label></div>
+<button type="submit" class="primary">Создать видео H3</button>
+<p class="muted">Модели проверяются по наличию полных файлов. При отсутствии весов задача остановится, без облачного API или загрузки других моделей.</p></form><h2>Дубли H3</h2><div class="cards" id="h3List"></div></section>
 <section id="photos" class="page" hidden><h1>Фото</h1>
 <form id="photoForm" class="panel"><label>Что создать или изменить<textarea name="prompt" rows="4" maxlength="6000" placeholder="Опишите изображение или изменение исходного фото" required></textarea></label>
 <label>Персонаж из библиотеки · необязательно<select name="character_id" id="photoCharacter"><option value="">Без персонажа</option></select></label>

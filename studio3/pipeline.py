@@ -8,7 +8,7 @@ from . import engines,media,keyframes
 from .settings import atomic_json
 from .storage import ident
 from .managed import ManagedServices
-from . import continuity as cont, photos, video_edits
+from . import continuity as cont, photos, video_edits, h3
 
 
 class Pipeline:
@@ -110,6 +110,8 @@ class Pipeline:
 
     def _execute(self,job):
         id,action=job["project"],job["action"]
+        if action=="h3_render":
+            return h3.render(self,id)
         if action=="video_edit":
             return video_edits.render(self,id)
         if action=="photo_render":

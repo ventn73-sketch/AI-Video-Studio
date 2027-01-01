@@ -13,7 +13,7 @@ from pathlib import Path
 from .settings import Settings,local
 from .storage import Store
 from .continuity import choose
-from . import photos, video_edits
+from . import photos, video_edits, h3
 from .pipeline import Pipeline,edit_scenes
 from .engines import req
 from .privacy import LibraryPrivacy
@@ -65,7 +65,7 @@ def build_server(settings,port=8788):
                     unlocked=self.unlocked()
                     return self.respond(200,{"edits":[p for p in edits_list if unlocked or not p.get("private")],
                         "photos":[p for p in photos_list if unlocked or not p.get("private")],
-                        "projects":store.list("projects"),"characters":store.list("characters"),
+                        "projects":store.list("projects"),"characters":store.list("characters"),"h3":store.list("h3"),
                         "jobs":[j for j in store.jobs() if unlocked or j["project"] not in private_ids],
                         "privacy":{"configured":privacy.configured(),"unlocked":unlocked},
                         "settings":settings.data})
@@ -150,7 +150,9 @@ def build_server(settings,port=8788):
                 if path=="/api/privacy/lock":
                     privacy.revoke(self.headers.get("Cookie"))
                     return self.respond(200,{"ok":True},extra={"Set-Cookie":privacy.cookie("")})
-                if path=="/api/wardrobe":
+                if path=="/api/h3":
+                    result=h3.create(store,body)
+                elif path=="/api/wardrobe":
                     result=photos.wardrobe(store,body)
                 elif path=="/api/characters":
                     result=store.character(body)
