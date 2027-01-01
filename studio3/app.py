@@ -13,7 +13,7 @@ from pathlib import Path
 from .settings import Settings,local
 from .storage import Store
 from .continuity import choose
-from . import photos, video_edits, h3
+from . import photos, video_edits, h3, director
 from .pipeline import Pipeline,edit_scenes
 from .engines import req
 from .privacy import LibraryPrivacy
@@ -150,7 +150,28 @@ def build_server(settings,port=8788):
                 if path=="/api/privacy/lock":
                     privacy.revoke(self.headers.get("Cookie"))
                     return self.respond(200,{"ok":True},extra={"Set-Cookie":privacy.cookie("")})
-                if path=="/api/h3":
+                if path=="/api/director":
+                    # Serialize the local director with all GPU jobs, including the managed Qwen service.
+                    director.request_data(body)
+                    if not worker.operation_lock.acquire(blocking=False):
+                        raise RuntimeError("Дождитесь окончания генерации")
+                    try:
+                        if any(j["state"] in {"queued","running"} for j in store.jobs()):
+                            raise RuntimeError("Дождитесь окончания очереди генерации")
+                        worker.services.ensure("qwen")
+                        result=director.improve(settings,body,prompt_library)
+                    finally:
+                        try:
+                            worker.services.stop_except()
+                        finally:
+                            worker.operation_lock.release()
+                elif path=="/api/director/library":
+                    result={"items":prompt_library.list()}
+                elif path=="/api/director/save":
+                    result=prompt_library.save(body)
+                elif path=="/api/director/feedback":
+                    result=prompt_library.feedback(body)
+                elif path=="/api/h3":
                     result=h3.create(store,body)
                 elif path=="/api/wardrobe":
                     result=photos.wardrobe(store,body)
@@ -202,6 +223,7 @@ def build_server(settings,port=8788):
                 self.respond(400,{"error":str(exc)[:2000]})
     server=ThreadingHTTPServer(("127.0.0.1",port),Handler)
     store=Store(settings)
+    prompt_library=director.Library(store)
     worker=Pipeline(settings,store)
     return server,worker
 

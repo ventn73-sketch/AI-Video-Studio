@@ -16,6 +16,7 @@ class Pipeline:
         self.settings=settings
         self.store=store
         self.stop=threading.Event()
+        self.operation_lock=threading.RLock()
         self.services=ManagedServices(settings)
 
     def start(self):
@@ -39,10 +40,11 @@ class Pipeline:
         self.services.close()
 
     def execute(self,job):
-        try:
-            return self._execute(job)
-        finally:
-            self.services.stop_except()
+        with self.operation_lock:
+            try:
+                return self._execute(job)
+            finally:
+                self.services.stop_except()
 
     def prepare_keyframes(self, p, folder, save, target=None):
         if not p.get("cinema"):

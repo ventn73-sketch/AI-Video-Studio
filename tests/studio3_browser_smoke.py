@@ -41,6 +41,29 @@ with tempfile.TemporaryDirectory() as root, patch("studio3.settings.on_g",side_e
                     if tab=="videoEdits":
                         page.locator("#editTrim summary").click()
                     page.screenshot(path=str(screenshots/filename),full_page=True)
+            # Exercise director before any actual rendering job is queued.
+            page.locator('[data-page="h3"]').click()
+            field=page.locator('#h3Form textarea[name="prompt"]')
+            field.fill("A cat on a skateboard")
+            page.locator("#h3Director summary").click()
+            import json
+            structured={"identity":"Same exact cat","environment":"Russian street",
+                "camera":"Continuous low tracking shot","physics":"Wheels remain on asphalt",
+                "timeline":[{"start":0,"end":5,"action":"Skates downhill unharmed"}],
+                "sound":"Wheels and wind","music":"None","avoid":"No flicker"}
+            with patch("studio3.director.engines.req",side_effect=[
+                    {"data":[{"id":"Qwen4-local"}]},
+                    {"choices":[{"message":{"content":json.dumps(structured)}}]}]):
+                page.get_by_role("button",name="Улучшить через Qwen4",exact=True).click()
+                page.get_by_text("Готово: Qwen4-local.",exact=False).wait_for()
+            assert field.input_value()=="A cat on a skateboard"
+            page.get_by_role("button",name="Применить к видео",exact=True).click()
+            assert "subject_definitions:" in field.input_value()
+            page.get_by_role("button",name="Сохранить в библиотеку",exact=True).click()
+            page.get_by_text("Промпт сохранён локально.").wait_for()
+            page.get_by_role("button",name="Сохранить оценку",exact=True).click()
+            page.get_by_text("Оценка сохранена.",exact=False).wait_for()
+            assert not worker.store.jobs()
             page.get_by_role("button",name="Фото",exact=False).first.click()
             page.locator("#revealPrivate").click()
             page.locator('#libraryForm input[name="pin"]').fill("123456")
@@ -62,7 +85,7 @@ with tempfile.TemporaryDirectory() as root, patch("studio3.settings.on_g",side_e
             page.get_by_role("heading",name="Studio photo smoke").wait_for(state="hidden")
             page.locator('[data-page="project"]').click()
             page.locator("#manualMode").click()
-            page.locator("#manualVideo textarea").fill("Camera pans along a quiet street")
+            page.locator('#manualVideo textarea[name="prompt"]').fill("Camera pans along a quiet street")
             page.locator("#manualVideo button.primary").click()
             page.get_by_role("heading",name="Camera pans along a quiet street").wait_for()
             page.locator('[data-page="videoEdits"]').click()
@@ -80,7 +103,7 @@ with tempfile.TemporaryDirectory() as root, patch("studio3.settings.on_g",side_e
             page.locator('#videoEditForm button.primary').click()
             page.get_by_role("heading",name="День → ночь").wait_for()
             page.locator('[data-page="h3"]').click()
-            page.locator('#h3Form textarea').fill("A lantern at a fictional railway station")
+            page.locator('#h3Form textarea[name="prompt"]').fill("A lantern at a fictional railway station")
             page.locator('#h3Form input[name="synthetic_notice"]').check()
             page.locator('#h3Form button.primary').click()
             page.get_by_role("heading",name="MiniMax H3 FL2VA 33B (INT8)").wait_for()

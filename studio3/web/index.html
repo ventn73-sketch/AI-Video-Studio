@@ -13,7 +13,7 @@
 <form id="manualVideo" class="panel" hidden><label>Что должно происходить<textarea name="prompt" rows="4" maxlength="6000" required></textarea></label>
 <label>Первый кадр · необязательно<input name="reference" type="file" accept="image/png,image/jpeg,image/webp"></label>
 <div class="row"><label>Модель<select name="engine"><option value="ltx">LTX-2.5</option><option value="wan">WAN 2.2</option></select></label><label>Длительность, с<input name="duration" type="number" value="4" min="2" max="8"></label><label>Формат<select name="aspect"><option value="landscape">16:9</option><option value="portrait">9:16</option></select></label></div>
-<button class="primary" type="submit">Создать видео</button></form>
+<div id="manualDirector"></div><button class="primary" type="submit">Создать видео</button></form>
 <form id="createProject" class="panel"><label>Идея фильма<textarea name="idea" rows="5" placeholder="Опишите сюжет, героев и настроение..." required></textarea></label>
 <div class="row"><label>Движок<select name="engine"><option value="ltx">LTX-2.5</option><option value="wan">WAN 2.2</option></select></label>
 <label>Длительность, с<input name="duration" type="number" min="4" max="60" value="15"></label></div>
@@ -39,7 +39,7 @@
 <label><input type="checkbox" name="authorized"> Права и необходимые согласия на референсы подтверждены</label>
 <label><input type="checkbox" name="synthetic_notice" required> Соблюдаю лицензию модели MiniMax H3. Результат маркируется как созданный ИИ.</label>
 <div class="row"><label>Длительность, с<input type="number" min="4" max="8" value="5" name="seconds" required></label><label>Формат<select name="aspect"><option value="landscape">Кино 16:9</option><option value="portrait">Вертикальный 9:16</option></select></label><label>Seed (оставь пустым для случайного)<input type="number" min="0" max="4294967295" step="1" name="seed" placeholder="Случайный"></label></div>
-<button type="submit" class="primary">Создать видео H3</button>
+<div id="h3Director"></div><button type="submit" class="primary">Создать видео H3</button>
 <p class="muted">Модели проверяются по наличию полных файлов. При отсутствии весов задача остановится, без облачного API или загрузки других моделей.</p></form><h2>Дубли H3</h2><div class="cards" id="h3List"></div></section>
 <section id="photos" class="page" hidden><h1>Фото</h1>
 <form id="photoForm" class="panel"><label>Что создать или изменить<textarea name="prompt" rows="4" maxlength="6000" placeholder="Опишите изображение или изменение исходного фото" required></textarea></label>

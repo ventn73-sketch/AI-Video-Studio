@@ -364,3 +364,75 @@ function renderH3(){
  }
  if(!host.children.length)host.append(el("p","Здесь будут сохраняться готовые дубли H3.","muted"));
 }
+
+// Text-only prompt assistance: the existing editable prompt is never replaced automatically.
+function installDirector(host, form, getData){
+  const box=el("details"), bar=el("div",undefined,"row"), previous=el("select"), status=el("p","","muted");
+  const suggestion=el("textarea"), feedback=el("textarea"), reviewNotes=el("textarea"), rating=el("select");
+  let saved=null,list=[],last=null,busy=false;
+  box.append(el("summary","AI-режиссёр Qwen4 · улучшить промпт"));
+  box.append(el("p","Только локальный Qwen4. Фото не передаются. Полученный текст можно проверить, отредактировать и применить вручную.","muted"));
+  feedback.rows=2;feedback.maxLength=700;feedback.placeholder="Например: кот не падает, знак падает после контакта";
+  const label=el("label","Замечания к предыдущему дублю");label.append(feedback);box.append(label);
+  const old=el("label","Удачный промпт / обратная связь");old.append(previous);box.append(old);
+  const reload=button("Обновить библиотеку",()=>attempt(load));
+  const useOld=button("Взять сохранённый текст",()=>attempt(async()=>{
+    const item=list.find(x=>x.id===previous.value);
+    if(!item)throw Error("Выберите сохранённый промпт");
+    suggestion.value=item.prompt;last=item;saved=item.id;status.textContent="Выбран сохранённый текст. Проверьте длительность и референсы.";
+  }));
+  function currentProfile(){return getData().profile}
+  async function load(){
+    const profile=currentProfile();
+    list=(await api("/api/director/library",{})).items.filter(x=>x.profile===profile);
+    const chosen=previous.value;previous.replaceChildren(new Option("Не использовать историю",""));
+    for(const item of list)previous.append(new Option((item.rating?item.rating+"/5 · ":"")+item.idea.slice(0,65)+" · "+item.seconds+" с",item.id));
+    if(list.some(x=>x.id===chosen))previous.value=chosen;
+  }
+  const generate=button("Улучшить через Qwen4",()=>attempt(async()=>{
+    if(busy)return;
+    const data={...getData(),idea:form.prompt.value,feedback:feedback.value,prior_id:previous.value||null};
+    if(!data.idea.trim())throw Error("Сначала опишите сцену");
+    busy=true;generate.disabled=true;status.textContent="Режиссёр готовит промпт… Не запускайте видео одновременно.";
+    try{
+      const answer=await api("/api/director",data);
+      suggestion.value=answer.prompt;saved=null;last=answer.request;
+      status.textContent="Готово: "+answer.model+". "+(answer.warning||"Проверьте события, внешность и звук.");
+    }finally{busy=false;generate.disabled=false}
+  }),"primary");
+  bar.append(generate,reload,useOld);box.append(bar,status);
+  suggestion.rows=10;suggestion.maxLength=6000;suggestion.addEventListener("input",()=>{saved=null});const suggestedLabel=el("label","Предложение режиссёра (можно редактировать)");suggestedLabel.append(suggestion);box.append(suggestedLabel);
+  const apply=button("Применить к видео",()=>attempt(async()=>{
+    if(!suggestion.value.trim())throw Error("Сначала подготовьте промпт");
+    if(last && (last.profile!==currentProfile()||last.seconds!==getData().seconds||last.refs!==getData().refs||last.aspect!==getData().aspect))
+      throw Error("Настройки модели, длительности или референсов изменились. Подготовьте новый вариант.");
+    form.prompt.value=suggestion.value;form.prompt.focus();
+    alertMsg("Промпт применён. Видео запускается только по отдельной кнопке.");
+  }));
+  const save=button("Сохранить в библиотеку",()=>attempt(async()=>{
+    if(!last||!suggestion.value.trim())throw Error("Сначала подготовьте промпт");
+    const item=await api("/api/director/save",{...last,prompt:suggestion.value});
+    saved=item.id;await load();previous.value=saved;alertMsg("Промпт сохранён локально.");
+  }));
+  const actions=el("div",undefined,"row");actions.append(apply,save);box.append(actions);
+  for(let i=1;i<=5;i++)rating.append(new Option(String(i)+" / 5",String(i)));
+  rating.value="5";reviewNotes.rows=2;reviewNotes.maxLength=700;reviewNotes.placeholder="Что действительно получилось или нет в готовом видео";
+  const reviewLabel=el("label","Оценка после просмотра ролика");reviewLabel.append(rating,reviewNotes);
+  box.append(reviewLabel,button("Сохранить оценку",()=>attempt(async()=>{
+    const id=saved||previous.value;if(!id)throw Error("Сначала сохраните или выберите проверенный промпт");
+    await api("/api/director/feedback",{id,rating:Number(rating.value),notes:reviewNotes.value});
+    await load();previous.value=id;alertMsg("Оценка сохранена. Можно использовать её в следующем промпте.");
+  })));
+  box.addEventListener("toggle",()=>{if(box.open)attempt(load)});
+  form.addEventListener("reset",()=>{suggestion.value="";feedback.value="";reviewNotes.value="";last=null;saved=null;status.textContent="";box.open=false;previous.replaceChildren(new Option("Не использовать историю",""))});
+  host.append(box);
+}
+installDirector($("#h3Director"),h3Form,()=>({
+  profile:h3Form.mode.value==="fast"?"h3-fast":"h3-quality",
+  seconds:Number(h3Form.seconds.value), refs:h3Form.refs.files.length,aspect:h3Form.aspect.value
+}));
+const manualDirectorForm=$("#manualVideo");
+installDirector($("#manualDirector"),manualDirectorForm,()=>({
+  profile:manualDirectorForm.engine.value,seconds:Number(manualDirectorForm.duration.value),
+  refs:manualDirectorForm.reference.files.length,aspect:manualDirectorForm.aspect.value
+}));
