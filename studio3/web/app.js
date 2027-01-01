@@ -2,7 +2,7 @@
 const $=(sel)=>document.querySelector(sel), $$=(sel)=>[...document.querySelectorAll(sel)];
 const nativeWindow=new URLSearchParams(location.search).get("desktop")==="1";
 const token=$('meta[name="studio-token"]').content;
-let manualVideoMode=false,photoSignature="",privateVisible=false;
+let manualVideoMode=false,photoSignature="",privateVisible=false,editsVisible=false,editsSignature="";
 let state={},activeId=null,dirty=false,settingsLoaded=false,sceneDraft=[],lastProjectSignature="",lastCharacterSignature="";
 function el(tag,text,cls){const x=document.createElement(tag);if(text!==undefined)x.textContent=text;if(cls)x.className=cls;return x}
 function button(text,fn,cls){const x=el("button",text,cls);x.type="button";x.addEventListener("click",fn);return x}
@@ -32,11 +32,11 @@ $("#clearCharacter").onclick=()=>{$("#characterForm").reset();$("#characterEditT
 function editCharacter(c){const f=$("#characterForm");f.reset();f.characterId.value=c.id;
 for(const key of angles)if(c[key])showPhoto($("#check-"+key),media("characters",c.id,c[key]),key);
 $("#clearAngles").hidden=!(c.angle||c.profile);f.elements.namedItem("name").value=c.name;f.description.value=c.description;f.voice_description.value=c.voice_description;$("#characterEditTitle").textContent="Редактирование: "+c.name;f.scrollIntoView({behavior:"smooth"})}
-async function refresh(){state=await api("/api/state");renderLists();renderPhotos();if(!dirty){const sig=JSON.stringify([state.projects.find(x=>x.id===activeId),state.jobs.filter(j=>j.project===activeId)]);if(sig!==lastProjectSignature){lastProjectSignature=sig;renderProject()}}if(!settingsLoaded){renderSettings();settingsLoaded=true}}
+async function refresh(){state=await api("/api/state");renderLists();renderPhotos();renderVideoEdits();if(!dirty){const sig=JSON.stringify([state.projects.find(x=>x.id===activeId),state.jobs.filter(j=>j.project===activeId)]);if(sig!==lastProjectSignature){lastProjectSignature=sig;renderProject()}}if(!settingsLoaded){renderSettings();settingsLoaded=true}}
 function renderLists(){const projects=$("#projects");projects.replaceChildren();for(const p of state.projects){projects.append(button(p.idea.slice(0,40),()=>setProject(p.id),"projectButton"))}
 const cast=$("#cast"),sel=new Set([...cast.selectedOptions].map(o=>o.value));cast.replaceChildren();for(const c of state.characters){const o=new Option(c.name,c.id);o.selected=sel.has(c.id);cast.append(o)}
 const cards=$("#characterList"),characterSignature=JSON.stringify(state.characters);if(characterSignature!==lastCharacterSignature){lastCharacterSignature=characterSignature;cards.replaceChildren();for(const c of state.characters){const card=el("div",undefined,"card");if(c.photo){const i=el("img");i.src=media("characters",c.id,c.photo);i.alt=c.name;card.append(i)}if(c.portrait&&c.portrait!==c.photo){const portrait=el("img");portrait.src=media("characters",c.id,c.portrait);portrait.alt="Сгенерированный портрет";card.append(portrait)}if(c.photo)card.append(el("small","Фото для кино · "+angles.filter(key=>c[key]).length+" из 3"));card.append(el("h2",c.name),el("p",c.description),el("small",c.voice?"Образец голоса сохранён":"Голос по описанию"),button("Редактировать",()=>editCharacter(c)),button("Сгенерировать портрет",()=>attempt(()=>enqueue(c.id,"portrait"))),button("Проверить голос",()=>attempt(()=>enqueue(c.id,"voice_preview"))));if(c.voice_preview){const audio=el("audio");audio.controls=true;audio.src=media("characters",c.id,c.voice_preview);card.append(audio)}cards.append(card)}}
-const jobs=$("#jobs");jobs.replaceChildren();const statuses={queued:"В очереди",running:"Выполняется",completed:"Готово",failed:"Ошибка",interrupted:"Прервано",cancelled:"Отменено"};const acts={photo_render:"Фото",frame:"Вариант кадра",take:"Видеодубль",plan:"Раскадровка",render:"Генерация",auto:"Автофильм",export:"Монтаж",portrait:"Портрет",voice_preview:"Проба голоса"};for(const j of state.jobs){let line=el("div",undefined,"job"),left=el("div"),right=el("div");left.append(el("strong",acts[j.action]||j.action),el("p",state.photos?.some(p=>p.id===j.project)? "Проект фото" : state.projects.find(p=>p.id===j.project)?.idea||state.characters.find(c=>c.id===j.project)?.name||j.project),el("small",j.created_at));right.append(el("strong",statuses[j.state]||j.state));if(j.state==="queued")right.append(button("Отменить",()=>attempt(async()=>{await api("/api/cancel",{job:j.id});await refresh()})));if(j.error)right.append(el("p",j.action==="photo_render"&&state.photos?.some(p=>p.id===j.project&&p.private)&&!privateVisible?"Подробности в приватной библиотеке":j.error,"error"));if(["failed","interrupted"].includes(j.state))right.append(button("Повторить",()=>attempt(()=>enqueue(j.project,j.action,j.scene))));line.append(left,right);jobs.append(line)}}
+const jobs=$("#jobs");jobs.replaceChildren();const statuses={queued:"В очереди",running:"Выполняется",completed:"Готово",failed:"Ошибка",interrupted:"Прервано",cancelled:"Отменено"};const acts={video_edit:"Видеоредактор",photo_render:"Фото",frame:"Вариант кадра",take:"Видеодубль",plan:"Раскадровка",render:"Генерация",auto:"Автофильм",export:"Монтаж",portrait:"Портрет",voice_preview:"Проба голоса"};for(const j of state.jobs){let line=el("div",undefined,"job"),left=el("div"),right=el("div");left.append(el("strong",acts[j.action]||j.action),el("p",j.action==="video_edit"?"Проект видеоредактора":state.photos?.some(p=>p.id===j.project)? "Проект фото" : state.projects.find(p=>p.id===j.project)?.idea||state.characters.find(c=>c.id===j.project)?.name||j.project),el("small",j.created_at));right.append(el("strong",statuses[j.state]||j.state));if(j.state==="queued")right.append(button("Отменить",()=>attempt(async()=>{await api("/api/cancel",{job:j.id});await refresh()})));if(j.error)right.append(el("p",(j.action==="photo_render"&&state.photos?.some(p=>p.id===j.project&&p.private)&&!privateVisible||j.action==="video_edit"&&state.edits?.some(p=>p.id===j.project&&p.private)&&!editsVisible)?"Подробности в приватной библиотеке":j.error,"error"));if(["failed","interrupted"].includes(j.state))right.append(button("Повторить",()=>attempt(()=>enqueue(j.project,j.action,j.scene))));line.append(left,right);jobs.append(line)}}
 function renderProject(){const p=state.projects?.find(x=>x.id===activeId);$("#videoStart").hidden=!!p;$("#manualVideo").hidden=!!p||!manualVideoMode;$("#createProject").hidden=!!p||manualVideoMode;$("#editor").hidden=!p;
 $("#filmMode").classList.toggle("primary",!manualVideoMode);$("#manualMode").classList.toggle("primary",manualVideoMode);if(!p)return;const active=state.jobs.some(j=>j.project===p.id&&["running","queued"].includes(j.state));const info=$("#projectInfo");info.replaceChildren(el("h2",p.idea),el("p",p.engine.toUpperCase()+" · "+p.duration+" сек · "+({new:"Новый",planning:"Планирование",keyframes:"Ключевые кадры FLUX",planned:"Раскадровка",video:"Видео",voice:"Озвучка",music:"Музыка",export:"Монтаж",completed:"Готово",failed:"Ошибка"}[p.state]||p.state)));if(p.continuity)info.append(el("p",p.continuity,"muted"));
 if(p.cinema)info.append(el("p","Сравните первые кадры и выберите лучший перед генерацией движения. Новый вариант не заменяет выбранный автоматически.","muted"));
@@ -74,7 +74,7 @@ async function saveScenes(){if(!dirty)return;await api("/api/scenes",{id:activeI
 $("#saveScenes").onclick=()=>attempt(async()=>{await saveScenes();alertMsg("Монтаж сохранён.")});
 $("#render").onclick=()=>attempt(async()=>{await saveScenes();await enqueue(activeId,"render")});
 $("#export").onclick=()=>attempt(async()=>{await saveScenes();await enqueue(activeId,"export")});
-const labels={"managed_services":"Автоматически запускать и освобождать локальные движки (штатные пути на G:)","qwen_url":"Qwen4 API","qwen_model":"Qwen4 ID (пусто — авто)","ace_url":"ACE-Step API","ffmpeg":"FFmpeg","ffprobe":"FFprobe","voxcpm_python":"Python VoxCPM2","voxcpm_model":"Модель VoxCPM2","engines.ltx.url":"LTX URL","engines.ltx.input":"LTX input","engines.ltx.output":"LTX output","engines.wan.url":"WAN URL","engines.wan.input":"WAN input","engines.wan.output":"WAN output","engines.wan.high":"WAN High Noise","engines.wan.low":"WAN Low Noise","engines.wan.clip":"WAN Text Encoder","engines.wan.vae":"WAN VAE","engines.wan.steps":"Шаги WAN","engines.wan.switch":"Переход High → Low","engines.wan.cfg":"CFG WAN","engines.wan.shift":"Shift WAN"};
+const labels={"wangp.root":"Отдельная папка WanGP на G:","wangp.python":"Python отдельного окружения WanGP","managed_services":"Автоматически запускать и освобождать локальные движки (штатные пути на G:)","qwen_url":"Qwen4 API","qwen_model":"Qwen4 ID (пусто — авто)","ace_url":"ACE-Step API","ffmpeg":"FFmpeg","ffprobe":"FFprobe","voxcpm_python":"Python VoxCPM2","voxcpm_model":"Модель VoxCPM2","engines.ltx.url":"LTX URL","engines.ltx.input":"LTX input","engines.ltx.output":"LTX output","engines.wan.url":"WAN URL","engines.wan.input":"WAN input","engines.wan.output":"WAN output","engines.wan.high":"WAN High Noise","engines.wan.low":"WAN Low Noise","engines.wan.clip":"WAN Text Encoder","engines.wan.vae":"WAN VAE","engines.wan.steps":"Шаги WAN","engines.wan.switch":"Переход High → Low","engines.wan.cfg":"CFG WAN","engines.wan.shift":"Shift WAN"};
 function readKey(obj,key){return key.split(".").reduce((a,k)=>a[k],obj)}
 function writeKey(obj,key,val){const arr=key.split("."),end=arr.pop();arr.reduce((o,k)=>o[k],obj)[end]=val}
 function renderSettings(){const fields=$("#fields");fields.replaceChildren();for(const [key,title] of Object.entries(labels)){let l=el("label",title),input=el("input");input.name=key;input.value=readKey(state.settings,key);const val=readKey(state.settings,key);input.type=typeof val==="boolean"?"checkbox":typeof val==="number"?"number":"text";if(input.type==="checkbox")input.checked=val;if(input.type==="number")input.step="any";l.append(input);fields.append(l)}}
@@ -253,3 +253,43 @@ function variants(box,scene,active){
 }
 
 attempt(refresh);setInterval(()=>attempt(refresh),2500);
+
+const videoEditForm=$("#videoEditForm");
+function editModeChanged(){
+  const mode=videoEditForm.mode.value;
+  $("#editReferenceLabel").hidden=mode==="night";
+  videoEditForm.reference.required=mode!=="night";
+  $("#editReferenceLabel").firstChild.textContent=mode==="actor"?"Фото вымышленного персонажа":"Фото нужной одежды";
+  $("#editFictional").hidden=mode!=="actor";
+  videoEditForm.fictional.required=mode==="actor";
+}
+videoEditForm.mode.onchange=editModeChanged;
+editModeChanged();
+videoEditForm.onsubmit=e=>{e.preventDefault();attempt(async()=>{
+ const f=e.currentTarget;await checkUploads(f);
+ const item=await api("/api/video-edits",{mode:f.mode.value,video:await upload(f.video.files[0]),
+    reference:f.mode.value==="night"?null:await upload(f.reference.files[0]),
+    authorized:f.authorized.checked,fictional:f.fictional.checked,private:f.private.checked});
+ f.reset();editModeChanged();await enqueue(item.id,"video_edit");
+})};
+$("#revealEdits").onclick=()=>{editsVisible=!editsVisible;$("#revealEdits").textContent=editsVisible?"Скрыть приватные":"Показать приватные";renderVideoEdits()};
+function renderVideoEdits(){
+ const host=$("#editList"),list=state.edits||[],sig=JSON.stringify([editsVisible,list]);
+ if(sig===editsSignature)return;
+ editsSignature=sig;host.replaceChildren();
+ for(const item of list){
+  if(item.private&&!editsVisible)continue;
+  const card=el("article",undefined,"card");
+  card.append(el("h2",item.title),el("small",item.state==="completed"?"Требуется визуальная проверка":item.state));
+  const src=el("video");src.controls=true;src.preload="none";src.src=media("edits",item.id,item.source);
+  card.append(el("p","Исходник"),src);
+  for(const r of item.results){
+    const v=el("video");v.controls=true;v.preload="none";v.src=media("edits",item.id,r.file);
+    card.append(el("p",r.engine+" · "+r.width+"×"+r.height),v);
+  }
+  if(item.error)card.append(el("p",item.error,"error"));
+  card.append(button("Новый дубль",()=>attempt(()=>enqueue(item.id,"video_edit"))));
+  host.append(card);
+ }
+ if(!host.children.length)host.append(el("p","Здесь появятся варианты видео.","muted"));
+}

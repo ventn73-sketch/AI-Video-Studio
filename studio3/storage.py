@@ -11,7 +11,7 @@ from pathlib import Path
 from .settings import atomic_json
 
 ID = re.compile(r"^[0-9a-f]{32}$")
-MEDIA_EXT = {".jpg", ".jpeg", ".png", ".webp", ".wav", ".mp3", ".flac", ".m4a"}
+MEDIA_EXT = {".jpg", ".jpeg", ".png", ".webp", ".wav", ".mp3", ".flac", ".m4a", ".mp4", ".mov", ".mkv", ".webm"}
 
 
 def ident(value):
@@ -45,7 +45,7 @@ class Store:
             db.close()
 
     def directory(self, group, id):
-        if group not in ("characters", "projects", "photos"):
+        if group not in ("characters", "projects", "photos", "edits"):
             raise ValueError("Неверная папка")
         return self.root / group / ident(id)
 
@@ -62,7 +62,7 @@ class Store:
 
     def upload(self, group, id, name, encoded):
         ext = Path(name).suffix.lower()
-        if ext not in MEDIA_EXT:
+        if ext not in MEDIA_EXT or (ext in {".mp4", ".mov", ".mkv", ".webm"} and group != "edits"):
             raise ValueError("Неподдерживаемый формат медиа")
         data = base64.b64decode(encoded, validate=True)
         if not data or len(data) > 30 * 1024 * 1024:
@@ -152,9 +152,9 @@ class Store:
 
     def enqueue(self, project, action, scene=""):
         ident(project)
-        if action not in {"plan", "render", "auto", "export", "portrait", "voice_preview", "frame", "take", "photo_render"}:
+        if action not in {"plan", "render", "auto", "export", "portrait", "voice_preview", "frame", "take", "photo_render", "video_edit"}:
             raise ValueError("Неизвестная задача")
-        data = self.get("photos" if action=="photo_render" else "characters" if action in ("portrait","voice_preview") else "projects", project)
+        data = self.get("edits" if action=="video_edit" else "photos" if action=="photo_render" else "characters" if action in ("portrait","voice_preview") else "projects", project)
         if action in {"frame", "take"}:
             from .continuity import find_scene
             shot = find_scene(data, scene)

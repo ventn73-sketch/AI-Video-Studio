@@ -28,3 +28,5 @@ button.expand{padding:0;border:none;background:transparent}
 dialog{max-width:94vw;border:1px solid var(--border);border-radius:12px;background:var(--panel)}
 dialog::backdrop{background:#03070dd9}
 dialog img{display:block;max-width:85vw;max-height:78vh;margin-top:10px}
+
+#editList video{display:block;width:100%;max-height:350px;background:#090e18;object-fit:contain;border-radius:8px}

@@ -13,7 +13,7 @@ from pathlib import Path
 from .settings import Settings,local
 from .storage import Store
 from .continuity import choose
-from . import photos
+from . import photos, video_edits
 from .pipeline import Pipeline,edit_scenes
 from .engines import req
 
@@ -53,7 +53,7 @@ def build_server(settings,port=8788):
                         data=data.replace(b"__TOKEN__",token.encode())
                     return self.respond(200,data,mimetypes.guess_type(file)[0]+"; charset=utf-8")
                 if path=="/api/state":
-                    return self.respond(200,{"photos":store.list("photos"),"projects":store.list("projects"),"characters":store.list("characters"),"jobs":store.jobs(),"settings":settings.data})
+                    return self.respond(200,{"edits":store.list("edits"),"photos":store.list("photos"),"projects":store.list("projects"),"characters":store.list("characters"),"jobs":store.jobs(),"settings":settings.data})
                 if path=="/api/status":
                     flags={}
                     for name,url in (("Qwen4",settings.data["qwen_url"]+"/models"),
@@ -70,6 +70,11 @@ def build_server(settings,port=8788):
                         except Exception:
                             flags[name]="Сервис не отвечает"
                     flags["VoxCPM2"]="Файлы найдены" if Path(settings.data["voxcpm_python"]).is_file() and Path(settings.data["voxcpm_model"]).is_dir() else "Проверьте пути"
+                    try:
+                        video_edits.config(settings)
+                        flags["WanGP"]="Отдельная установка найдена; GPU ещё не проверен"
+                    except Exception as exc:
+                        flags["WanGP"]=str(exc)[:300]
                     return self.respond(200,flags)
                 if path.startswith("/media/"):
                     _,_,group,id,filename=path.split("/",4)
@@ -123,6 +128,8 @@ def build_server(settings,port=8788):
                 path=urlsplit(self.path).path
                 if path=="/api/characters":
                     result=store.character(body)
+                elif path=="/api/video-edits":
+                    result=video_edits.create(store,body)
                 elif path=="/api/photos":
                     result=photos.create(store,body)
                 elif path=="/api/manual-video":

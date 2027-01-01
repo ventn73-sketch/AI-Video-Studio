@@ -43,6 +43,7 @@ def defaults():
     interpreter=first_existing((vox/"venv"/"Scripts"/"python.exe",vox/"Scripts"/"python.exe"))
     return {
         "managed_services": False,
+        "wangp": {"root": r"G:\AI-Video-Studio-Engines\WanGP", "python": r"G:\AI-Video-Studio-Engines\WanGP\env_uv\Scripts\python.exe"},
         "qwen_url": "http://127.0.0.1:1235/v1",
         "qwen_model": "",
         "ace_url": "http://127.0.0.1:8001",
@@ -77,7 +78,7 @@ class Settings:
         if self.file.is_file():
             self.data.update(json.loads(self.file.read_text(encoding="utf-8")))
         self.validate(self.data)
-        for folder in ("characters", "projects", "photos", "cache", "logs", "temp"):
+        for folder in ("characters", "projects", "photos", "edits", "cache", "logs", "temp"):
             (self.home / folder).mkdir(exist_ok=True)
         if not self.file.exists():
             atomic_json(self.file, self.data)
@@ -86,6 +87,8 @@ class Settings:
     def validate(data):
         if type(data.get('managed_services',False)) is not bool:
             raise ValueError('Автозапуск: ожидается логический параметр')
+        for name in ("root", "python"):
+            on_g(Path(data["wangp"][name]))
         local(data["qwen_url"])
         local(data["ace_url"])
         for engine in data["engines"].values():

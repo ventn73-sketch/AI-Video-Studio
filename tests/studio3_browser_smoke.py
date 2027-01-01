@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 import threading
+import subprocess
 from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -42,11 +43,20 @@ with tempfile.TemporaryDirectory() as root, patch("studio3.settings.on_g",side_e
             page.locator("#manualVideo textarea").fill("Camera pans along a quiet street")
             page.locator("#manualVideo button.primary").click()
             page.get_by_role("heading",name="Camera pans along a quiet street").wait_for()
+            page.locator('[data-page="videoEdits"]').click()
+            page.locator('#videoEditForm select[name="mode"]').select_option("night")
+            assert not page.locator("#editReferenceLabel").is_visible()
+            source=Path(root)/"smoke.mp4"
+            subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-f","lavfi","-i","color=blue:s=96x64:r=24:d=3","-c:v","libx264","-pix_fmt","yuv420p",str(source)],check=True)
+            page.locator('#videoEditForm input[name="video"]').set_input_files(str(source))
+            page.locator('#videoEditForm input[name="authorized"]').check()
+            page.locator('#videoEditForm button.primary').click()
+            page.get_by_role("heading",name="День → ночь").wait_for()
             page.locator('[data-page="queue"]').click()
             page.get_by_text("Проект фото").wait_for()
             assert not errors,errors
             browser.close()
-            assert {job["action"] for job in worker.store.jobs()}=={"photo_render","render"}
+            assert {job["action"] for job in worker.store.jobs()}=={"photo_render","render","video_edit"}
     finally:
         server.shutdown()
         server.server_close()
