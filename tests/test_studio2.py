@@ -112,6 +112,19 @@ class Studio2Tests(unittest.TestCase):
         p=edit_scenes(self.store,p["id"],{"scenes":[{**s2,"prompt":"Different"}]})
         self.assertEqual(p["scenes"][0]["clip"],"")
 
+    def test_character_preview_preserves_original_photo(self):
+        character=self.store.character({"name":"Кот","description":"серый","photo":{"name":"cat.png","data":"YQ=="}})
+        id=character["id"]
+        original=character["photo"]
+        with patch("studio2.engines.release_comfy"),patch("studio2.engines.render") as render,patch("studio2.media.preview"):
+            Pipeline(self.settings,self.store).execute({"project":id,"action":"portrait"})
+            self.assertEqual(render.call_args.args[-1].name,original)
+        self.assertEqual(self.store.get("characters",id)["photo"],original)
+        with patch("studio2.engines.release_comfy"),patch("studio2.engines.voice") as voice:
+            Pipeline(self.settings,self.store).execute({"project":id,"action":"voice_preview"})
+            self.assertIn("Это мой голос",voice.call_args.args[1])
+        self.assertTrue(self.store.get("characters",id)["voice_preview"].endswith(".wav"))
+
     def test_qwen_structured_json(self):
         p=self.project()
         payload={"scenes":[{"title":"Кадр","prompt":"A photo realistic cat","character_ids":[],"voice":""}]*2}

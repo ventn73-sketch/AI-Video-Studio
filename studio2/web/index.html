@@ -16,13 +16,13 @@
 <div class="row checks"><label><input name="narration" type="checkbox" checked> Озвучка VoxCPM2</label><label><input name="music" type="checkbox"> Музыка ACE-Step</label><label><input name="native_audio" type="checkbox" checked> Звук сцены LTX</label></div>
 <div class="row"><label>Готовая музыка<input name="music_file" type="file" accept="audio/*"></label><label>Звуковые эффекты<input name="foley" type="file" accept="audio/*"></label></div>
 <div class="row"><button type="submit" name="action" value="plan" class="secondary">Создать раскадровку</button><button type="submit" name="action" value="auto" class="primary">▶ Автоматический фильм</button></div></form>
-<div id="editor" hidden><div class="panel"><div id="projectInfo"></div><div id="storyboard" class="storyboard"></div>
+<div id="editor" hidden><div class="panel"><div id="projectInfo"></div><div id="timeline" class="timeline"></div><div id="storyboard" class="storyboard"></div>
 <div class="row"><button id="saveScenes">Сохранить монтаж</button><button id="render" class="primary">▶ Создать видео</button><button id="export">Экспорт MP4</button></div></div><div id="preview" class="panel"></div></div></section>
-<section id="characters" class="page" hidden><h1>Персонажи</h1><p class="muted">Референсы внешности и голосовые профили сохраняются на диске G:.</p><form id="characterForm" class="panel">
+<section id="characters" class="page" hidden><h1>Персонажи</h1><p class="muted">Референсы внешности и голосовые профили сохраняются на диске G:.</p><form id="characterForm" class="panel"><input name="characterId" type="hidden"><div id="characterEditTitle"></div>
 <label>Имя<input name="name" required></label><label>Внешность и одежда<textarea name="description" rows="4" required></textarea></label>
 <div class="row"><label>Фотография<input name="photo" type="file" accept="image/*"></label><label>Образец голоса<input name="voice" type="file" accept="audio/*"></label></div>
 <label>Описание голоса<input name="voice_description" value="Живой естественный голос"></label><label class="checks"><input type="checkbox" name="voice_consent"> Владелец голоса согласен на его использование</label>
-<button class="primary">Сохранить персонажа</button></form><div id="characterList" class="cards"></div></section>
+<button class="primary">Сохранить персонажа</button> <button type="button" id="clearCharacter">Новый персонаж</button></form><div id="characterList" class="cards"></div></section>
 <section id="queue" class="page" hidden><h1>Очередь производства</h1><p class="muted">Тяжёлые задачи выполняются по одной. Незавершённые сохраняются.</p><div id="jobs"></div></section>
 <section id="settings" class="page" hidden><h1>Локальные движки</h1><p class="muted">Подключаются существующие модели. Ничего не скачивается автоматически.</p><button id="check">Проверить сервисы</button><div id="services"></div>
 <form id="settingsForm" class="panel"><div id="fields"></div><button type="button" id="loadModels">Найти веса WAN в ComfyUI</button><div id="modelChoices"></div><button class="primary">Сохранить настройки</button></form></section>

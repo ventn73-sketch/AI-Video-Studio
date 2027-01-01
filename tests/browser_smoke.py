@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory() as temp:
             page.locator('[data-page="project"]').click()
             page.locator('#createProject textarea[name="idea"]').fill("Кот смотрит на город")
             page.get_by_role("button",name="Создать раскадровку").click()
-            page.locator("#projectInfo h2").get_by_text("Кот смотрит на город").wait_for()
+            page.get_by_role("heading",name="Кот смотрит на город").wait_for()
             page.locator('[data-page="queue"]').click()
             page.get_by_text("Раскадровка",exact=True).wait_for()
             assert not errors, errors

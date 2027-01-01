@@ -81,6 +81,8 @@ class Store:
         return path
 
     def character(self, body):
+        if body.get("id") and self.active(body["id"]):
+            raise ValueError("Дождитесь окончания задачи персонажа")
         old = self.get("characters", body["id"]) if body.get("id") else {"id": uuid.uuid4().hex}
         name = str(body.get("name", "")).strip()[:100]
         desc = str(body.get("description", "")).strip()[:5000]
@@ -126,9 +128,9 @@ class Store:
 
     def enqueue(self, project, action):
         ident(project)
-        if action not in {"plan", "render", "auto", "export", "portrait"}:
+        if action not in {"plan", "render", "auto", "export", "portrait", "voice_preview"}:
             raise ValueError("Неизвестная задача")
-        self.get("characters" if action == "portrait" else "projects", project)
+        self.get("characters" if action in ("portrait","voice_preview") else "projects", project)
         with self.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             if db.execute("SELECT 1 FROM jobs WHERE project=? AND state IN ('queued','running')", (project,)).fetchone():

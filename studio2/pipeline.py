@@ -35,11 +35,28 @@ class Pipeline:
         if action=="portrait":
             c=self.store.get("characters",id)
             folder=self.store.directory("characters",id)
-            old=folder/"portrait.mp4"
+            import uuid
+            token=uuid.uuid4().hex
+            old=folder/(token+".mp4")
+            result=folder/(token+".jpg")
+            ref=self.store.asset("characters",id,c["photo"]) if c.get("photo") else None
             engines.release_comfy(self.settings)
-            engines.render(self.settings,"ltx","Photorealistic studio portrait, centered, still pose, "+c["description"],4,old)
-            media.preview(self.settings,old,folder/"portrait.png")
-            c["photo"]="portrait.png"
+            engines.render(self.settings,"ltx","Photorealistic studio portrait, same identity and face as reference, centered, calm expression. "+c["description"],4,old,ref)
+            media.preview(self.settings,old,result)
+            c["portrait"]=result.name
+            if not c.get("photo"):
+                c["photo"]=result.name
+            self.store.save("characters",c)
+            return
+        if action=="voice_preview":
+            c=self.store.get("characters",id)
+            folder=self.store.directory("characters",id)
+            ref=self.store.asset("characters",id,c["voice"]) if c.get("voice") else None
+            engines.release_comfy(self.settings)
+            import uuid
+            dest=folder/(uuid.uuid4().hex+".wav")
+            engines.voice(self.settings,"Привет! Это мой голос. Готов сниматься в вашем фильме.",c["voice_description"],dest,ref)
+            c["voice_preview"]=dest.name
             self.store.save("characters",c)
             return
         p=self.store.get("projects",id)
@@ -67,12 +84,13 @@ class Pipeline:
                         continue
                     chars=[c for c in p["characters"] if c["id"] in s["character_ids"]]
                     prompt=s["prompt"]+"\n"+"\n".join(c["description"] for c in chars)
-                    if p.get("native_audio") and p["engine"]=="ltx" and s.get("sfx"):
+                    engine=s.get("engine") or p["engine"]
+                    if p.get("native_audio") and engine=="ltx" and s.get("sfx"):
                         prompt += "\nNatural diegetic sound: " + s["sfx"]
                     ref=next((self.store.asset("characters",c["id"],c["photo"]) for c in chars if c.get("photo")),None)
                     name=ident(s["id"])
                     clip=folder/(name+".mp4")
-                    engines.render(self.settings,p["engine"],prompt,s["seconds"],clip,ref)
+                    engines.render(self.settings,engine,prompt,s["seconds"],clip,ref)
                     media.preview(self.settings,clip,folder/(name+".jpg"))
                     s["clip"],s["preview"]=clip.name,name+".jpg"
                     save("video")
@@ -137,11 +155,14 @@ def edit_scenes(store,id,body):
             raise ValueError("Недопустимая сцена")
         voice=str(item.get("voice",""))[:2000]
         sfx=str(item.get("sfx",s.get("sfx","")))[:1000]
-        if prompt!=s["prompt"] or seconds!=s["seconds"] or ids!=s["character_ids"] or sfx!=s.get("sfx",""):
+        engine=item.get("engine") or p["engine"]
+        if engine not in ("wan","ltx"):
+            raise ValueError("Неизвестный движок сцены")
+        if prompt!=s["prompt"] or seconds!=s["seconds"] or ids!=s["character_ids"] or sfx!=s.get("sfx","") or engine!=(s.get("engine") or p["engine"]):
             s["clip"]=s["preview"]=""
         if voice!=s["voice"] or seconds!=s["seconds"] or ids!=s["character_ids"]:
             s["voice_file"]=""
-        s.update(prompt=prompt,seconds=seconds,voice=voice,character_ids=ids,sfx=sfx)
+        s.update(prompt=prompt,seconds=seconds,voice=voice,character_ids=ids,sfx=sfx,engine=engine)
         result.append(s)
     total=sum(s["seconds"] for s in result)
     if total>60:

@@ -22,20 +22,32 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: python -X utf8 AI_Video_Studio.py --help
       - run: python -m studio2.app --help
-      - name: Windows installer on temporary mapped G drive
+      - name: Windows installer on temporary virtual G disk
         if: runner.os == 'Windows'
         shell: powershell
         run: |
           if (Test-Path G:\) { throw 'G: is already occupied on CI runner' }
-          $testDrive = Join-Path $env:RUNNER_TEMP 'studio2-drive'
-          New-Item -ItemType Directory -Path $testDrive | Out-Null
-          subst G: $testDrive
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot map temporary G drive' }
+          $vhd = Join-Path $env:RUNNER_TEMP 'studio2-test.vhd'
+          $create = Join-Path $env:RUNNER_TEMP 'studio2-create.txt'
+          $detach = Join-Path $env:RUNNER_TEMP 'studio2-detach.txt'
+          @(
+            "create vdisk file=`"$vhd`" maximum=512 type=expandable"
+            "select vdisk file=`"$vhd`""
+            "attach vdisk"
+            "create partition primary"
+            "format fs=ntfs quick label=StudioTest"
+            "assign letter=G"
+          ) | Set-Content -Encoding ascii $create
+          @("select vdisk file=`"$vhd`"","detach vdisk") | Set-Content -Encoding ascii $detach
           try {
+            diskpart /s $create
+            if (!(Test-Path G:\)) { throw 'Could not create temporary virtual G disk' }
             .\Install-Studio2.ps1 -Target 'G:\StudioTest'
             if (!(Test-Path 'G:\StudioTest\settings.json')) { throw 'No settings after install' }
             if (!(Test-Path 'G:\StudioTest\runtime\venv\Scripts\python.exe')) { throw 'No local venv' }
-          } finally { subst G: /D }
+          } finally {
+            diskpart /s $detach
+          }
       - name: Browser smoke
         if: runner.os == 'Linux'
         run: |
