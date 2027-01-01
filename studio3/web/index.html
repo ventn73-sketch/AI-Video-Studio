@@ -1,0 +1,56 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="studio-token" content="__TOKEN__"><title>AI Video Studio 3.0</title><link rel="stylesheet" href="/style.css"></head>
+<body><header><div class="brand"><span>◆</span> AI VIDEO STUDIO <b>3.0</b></div><span class="badge">ЛОКАЛЬНАЯ СТУДИЯ</span></header>
+<div class="layout"><aside><p class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</p>
+<button data-page="project" class="nav active">▣  Видео</button><button data-page="photos" class="nav">▧  Фото</button><button data-page="characters" class="nav">♙  Персонажи</button>
+<button data-page="queue" class="nav">≡  Очередь</button><button data-page="settings" class="nav">⚙  Настройки</button>
+<h4>МОИ ПРОЕКТЫ</h4><div id="projects"></div><button id="newProject">＋ Новый проект</button></aside>
+<main><div id="notice" role="status" aria-live="polite"></div>
+<section id="project" class="page"><h1>От идеи до фильма</h1><p class="muted">Qwen4 · WAN 2.2 · LTX-2.5 · VoxCPM2 · ACE-Step</p>
+<div id="videoStart" class="row"><button id="filmMode" class="primary">Автоматический фильм</button><button id="manualMode">Видео вручную</button></div>
+<form id="manualVideo" class="panel" hidden><label>Что должно происходить<textarea name="prompt" rows="4" maxlength="6000" required></textarea></label>
+<label>Первый кадр · необязательно<input name="reference" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<div class="row"><label>Модель<select name="engine"><option value="ltx">LTX-2.5</option><option value="wan">WAN 2.2</option></select></label><label>Длительность, с<input name="duration" type="number" value="4" min="2" max="8"></label><label>Формат<select name="aspect"><option value="landscape">16:9</option><option value="portrait">9:16</option></select></label></div>
+<button class="primary" type="submit">Создать видео</button></form>
+<form id="createProject" class="panel"><label>Идея фильма<textarea name="idea" rows="5" placeholder="Опишите сюжет, героев и настроение..." required></textarea></label>
+<div class="row"><label>Движок<select name="engine"><option value="ltx">LTX-2.5</option><option value="wan">WAN 2.2</option></select></label>
+<label>Длительность, с<input name="duration" type="number" min="4" max="60" value="15"></label></div>
+<div class="row"><label>Формат<select name="aspect"><option value="portrait">9:16 вертикальный</option><option value="landscape">16:9 кино</option></select></label><label><input type="checkbox" name="cinema"> Кинорежим: FLUX-кадры и короткие планы</label></div>
+<fieldset id="cinemaSetup" hidden><legend>Общий облик сцен</legend>
+<label>Что сохранять между планами<textarea name="continuity" maxlength="1500" placeholder="Например, низкое солнце справа, мокрый асфальт, тёмная куртка и одна и та же машина"></textarea></label>
+<label>Локация без людей · по желанию<input name="set_photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<p class="muted">FLUX использует до четырёх фото на план. Сначала герои, затем локация и дополнительные ракурсы.</p></fieldset>
+<label>Персонажи<select name="characters" id="cast" multiple></select></label>
+<label>Голос рассказчика<input name="voice_description" value="Естественный мужской русский голос"></label>
+<div class="row checks"><label><input name="narration" type="checkbox" checked> Озвучка VoxCPM2</label><label><input name="music" type="checkbox"> Музыка ACE-Step</label><label><input name="native_audio" type="checkbox" checked> Звук сцены LTX</label></div>
+<div class="row"><label>Готовая музыка<input name="music_file" type="file" accept="audio/*"></label><label>Звуковые эффекты<input name="foley" type="file" accept="audio/*"></label></div>
+<div class="row"><button type="submit" name="action" value="plan" class="secondary">Создать раскадровку</button><button type="submit" name="action" value="auto" class="primary">▶ Автоматический фильм</button></div></form>
+<div id="editor" hidden><div class="panel"><div id="projectInfo"></div><div id="timeline" class="timeline"></div><div id="storyboard" class="storyboard"></div>
+<div class="row"><button id="saveScenes">Сохранить монтаж</button><button id="render" class="primary">▶ Создать видео</button><button id="export">Экспорт MP4</button></div></div><div id="preview" class="panel"></div></div></section>
+<section id="photos" class="page" hidden><h1>Фото</h1>
+<form id="photoForm" class="panel"><label>Что создать или изменить<textarea name="prompt" rows="4" maxlength="6000" placeholder="Опишите изображение или изменение исходного фото" required></textarea></label>
+<label>Референсы · до 4 файлов<input name="refs" type="file" accept="image/png,image/jpeg,image/webp" multiple></label>
+<div class="row"><label>Движок<select name="engine"><option value="flux2">FLUX.2 Klein 4B</option></select></label><label>Формат<select name="aspect"><option value="square">1:1 Квадрат</option><option value="landscape">16:9</option><option value="portrait">9:16</option></select></label></div>
+<label><input type="checkbox" name="private"> Скрывать предпросмотр и описание в общей библиотеке</label>
+<details><summary>Дополнительные параметры</summary><label>Seed (пусто — случайный)<input name="seed" type="number" min="0" max="4294967295"></label></details>
+<button class="primary" type="submit">Создать изображение</button></form>
+<div class="row"><h2>Мои изображения</h2><button type="button" id="revealPrivate">Показать приватные</button></div>
+<div id="photoList" class="cards"></div></section>
+<section id="characters" class="page" hidden><h1>Персонажи</h1><p class="muted">Референсы внешности и голосовые профили сохраняются на диске G:.</p><form id="characterForm" class="panel"><input name="characterId" type="hidden"><div id="characterEditTitle"></div>
+<label>Имя<input name="name" required></label><label>Внешность и одежда<textarea name="description" rows="4" required></textarea></label>
+<fieldset><legend>Фото персонажа</legend>
+<p class="muted">Один герой, без фильтров, при ровном свете. Для кинорежима добавьте другие ракурсы того же образа. Новое основное фото сбросит прежние дополнительные ракурсы в библиотеке.</p>
+<div class="refGrid">
+<label>Основное · анфас<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"><span id="check-photo"></span></label>
+<label>Три четверти<input name="angle" type="file" accept="image/jpeg,image/png,image/webp"><span id="check-angle"></span></label>
+<label>Профиль<input name="profile" type="file" accept="image/jpeg,image/png,image/webp"><span id="check-profile"></span></label>
+</div>
+<div id="clearAngles" hidden><label><input type="checkbox" name="clear_angle"> Убрать три четверти</label><label><input type="checkbox" name="clear_profile"> Убрать профиль</label></div>
+</fieldset><div class="row"><label>Образец голоса<input name="voice" type="file" accept="audio/*"></label></div>
+<label>Описание голоса<input name="voice_description" value="Живой естественный голос"></label><label class="checks"><input type="checkbox" name="voice_consent"> Владелец голоса согласен на его использование</label>
+<button class="primary">Сохранить персонажа</button> <button type="button" id="clearCharacter">Новый персонаж</button></form><div id="characterList" class="cards"></div></section>
+<section id="queue" class="page" hidden><h1>Очередь производства</h1><p class="muted">Тяжёлые задачи выполняются по одной. Незавершённые сохраняются.</p><div id="jobs"></div></section>
+<section id="settings" class="page" hidden><h1>Локальные движки</h1><p class="muted">Подключаются существующие модели. Ничего не скачивается автоматически.</p><button id="check">Проверить сервисы</button><div id="services"></div>
+<form id="settingsForm" class="panel"><div id="fields"></div><button type="button" id="loadModels">Найти веса WAN в ComfyUI</button><div id="modelChoices"></div><button class="primary">Сохранить настройки</button></form></section>
+</main></div><script src="/app.js"></script></body></html>
