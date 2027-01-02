@@ -37,7 +37,7 @@ async function refresh(){state=await api("/api/state");privateVisible=editsVisib
 if(!privateVisible){for(const d of $$('dialog[open][data-private="true"]'))d.close()}
 $("#libraryLock").textContent=privateVisible?"Блокировать библиотеку":"Библиотека · PIN";
 $("#revealPrivate").textContent=$("#revealEdits").textContent=privateVisible?"Заблокировать приватные":"Открыть приватные";
-renderLists();renderPhotos();renderVideoEdits();renderH3();renderGallery();if(!dirty){const sig=JSON.stringify([state.projects.find(x=>x.id===activeId),state.jobs.filter(j=>j.project===activeId)]);if(sig!==lastProjectSignature){lastProjectSignature=sig;renderProject()}}if(!settingsLoaded){renderSettings();settingsLoaded=true}}
+renderLists();renderPhotos();renderVideoEdits();renderH3();renderGallery();renderLoras();if(!dirty){const sig=JSON.stringify([state.projects.find(x=>x.id===activeId),state.jobs.filter(j=>j.project===activeId)]);if(sig!==lastProjectSignature){lastProjectSignature=sig;renderProject()}}if(!settingsLoaded){renderSettings();settingsLoaded=true}}
 function renderLists(){const projects=$("#projects");projects.replaceChildren();for(const p of state.projects){projects.append(button(p.idea.slice(0,40),()=>setProject(p.id),"projectButton"))}
 const cast=$("#cast"),sel=new Set([...cast.selectedOptions].map(o=>o.value));cast.replaceChildren();for(const c of state.characters){const o=new Option(c.name,c.id);o.selected=sel.has(c.id);cast.append(o)}
 const photoCast=$("#photoCharacter"),chosen=photoCast.value;photoCast.replaceChildren(new Option("Без персонажа",""));for(const c of state.characters.filter(c=>c.photo)){photoCast.append(new Option(c.name+" · "+angles.filter(k=>c[k]).length+" фото",c.id))}photoCast.value=chosen;$("#photoReferenceConsent").hidden=!photoCast.value;
@@ -155,6 +155,8 @@ function renderPhotos(){
   for(const p of shown){
     const card=el("article",undefined,"card photoCard");
     card.append(el("h2",p.prompt.length>64?p.prompt.slice(0,64)+"…":p.prompt));
+    if(p.engine==="sdxl")card.append(el("small","SDXL · "+(p.checkpoint||"")+(p.lora?" · LoRA "+p.lora_strength:"")));
+    else card.append(el("small","FLUX.2 Klein 4B"));
     if(p.private)card.append(el("small","Приватный проект"));
     const results=el("div",undefined,"variants");
     for(const result of p.results){
@@ -221,7 +223,7 @@ $("#photoForm").onsubmit=e=>{e.preventDefault();attempt(async()=>{
   if(f.refs.files.length+(character?angles.filter(k=>character[k]).length:0)>4)throw Error("До четырёх референсов вместе с ракурсами персонажа");
   const refs=await Promise.all([...f.refs.files].map(upload));
   const p=await api("/api/photos",{prompt:f.prompt.value,aspect:f.aspect.value,engine:f.engine.value,
-    private:f.elements.namedItem("private").checked,seed:f.seed.value===""?null:Number(f.seed.value),refs,character_id:f.character_id.value||null,reference_authorized:f.reference_authorized.checked});
+    private:f.elements.namedItem("private").checked,seed:f.seed.value===""?null:Number(f.seed.value),refs,character_id:f.character_id.value||null,reference_authorized:f.reference_authorized.checked,checkpoint:f.engine.value==="sdxl"?f.checkpoint.value:"",lora:f.engine.value==="sdxl"?f.lora.value:"",lora_strength:Number(f.lora_strength.value)});
   f.reset();await enqueue(p.id,"photo_render");
 })};
 function variants(box,scene,active){
@@ -465,4 +467,29 @@ function renderGallery(){
   card.append(row);host.append(card);
  }
  if(!list.length)host.append(el("p","Готовые видео появятся после генерации. Можно добавить уже созданный MP4.","muted"));
+}
+
+let loraSig="";
+function sdxlMode(){
+ const f=$("#photoForm"),sdxl=f.engine.value==="sdxl";
+ $("#sdxlPhoto").hidden=!sdxl;
+ f.refs.disabled=sdxl;f.character_id.disabled=sdxl;f.reference_authorized.disabled=sdxl;
+ if(sdxl){f.refs.value="";f.character_id.value="";f.reference_authorized.checked=false;$("#photoReferenceConsent").hidden=true}
+}
+$("#photoForm").engine.onchange=sdxlMode;
+$("#photoForm").addEventListener("reset",()=>setTimeout(sdxlMode,0));
+$("#loraFamily").onchange=()=>renderLoras();
+function renderLoras(){
+ const family=$("#loraFamily").value, list=state.loras||[], models=state.sdxl_checkpoints||[];
+ const signature=JSON.stringify([list,models,family]);if(signature===loraSig)return;loraSig=signature;
+ const f=$("#photoForm"), cp=f.checkpoint.value, prev=f.lora.value;
+ f.checkpoint.replaceChildren();for(const m of models){const o=new Option(m.name,m.id);o.disabled=!m.available;f.checkpoint.append(o)}if(models.some(m=>m.id===cp&&m.available))f.checkpoint.value=cp;
+ f.lora.replaceChildren(new Option("Без адаптера",""));for(const r of list.filter(x=>x.engine==="sdxl")){const o=new Option(r.name,r.id);o.disabled=!r.usable;f.lora.append(o)}if(list.some(r=>r.id===prev&&r.usable))f.lora.value=prev;
+ const host=$("#loraList");host.replaceChildren();
+ for(const r of list.filter(x=>!family||x.family===family)){
+  const card=el("article",undefined,"card");card.append(el("h2",r.name),el("small",r.family+" · "+r.file),el("p",!r.available?"Файл не найден":r.usable?"Доступен в SDXL · GPU-проверка при рендере":"Найден, пока не подключён к этому движку","muted"));
+  if(r.usable)card.append(button("Использовать в фото",()=>{page("photos");f.engine.value=r.engine;sdxlMode();f.lora.value=r.id;f.lora_strength.value=r.strength},"primary"));
+  host.append(card)
+ }
+ if(!host.children.length)host.append(el("p","Нет адаптеров этого семейства.","muted"));
 }

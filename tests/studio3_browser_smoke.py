@@ -120,6 +120,17 @@ with tempfile.TemporaryDirectory() as root, patch("studio3.settings.on_g",side_e
             page.locator("#galleryEngine").select_option("Импорт")
             assert page.locator("#galleryList video").count()==1
             assert page.get_by_role("link",name="Скачать MP4").count()==1
+            page.locator('[data-page="loras"]').click()
+            page.get_by_role("heading",name="Библиотека LoRA").wait_for()
+            page.get_by_role("heading",name="Повседневная фотография").wait_for()
+            page.locator("#loraFamily").select_option("SDXL")
+            assert page.locator("#loraList article").count()==1
+            page.locator('[data-page="photos"]').click()
+            page.locator('#photoForm select[name="engine"]').select_option("sdxl")
+            assert page.locator("#sdxlPhoto").is_visible()
+            assert page.locator('#photoForm input[name="refs"]').is_disabled()
+            page.locator('#photoForm select[name="engine"]').select_option("flux2")
+            assert not page.locator("#sdxlPhoto").is_visible()
             page.locator('[data-page="queue"]').click()
             page.get_by_text("Проект видеоредактора").wait_for()
             assert worker.store.list("edits")[0]["segment"]=={"start":2,"length":3}

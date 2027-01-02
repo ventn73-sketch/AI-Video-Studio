@@ -6,7 +6,7 @@ import secrets
 import uuid
 from pathlib import Path
 
-from . import engines, keyframes
+from . import engines, keyframes, lora, sdphoto
 
 ASPECTS = {"square":(768,768),"landscape":(1024,576),"portrait":(576,1024)}
 IMAGE_EXTS = {".png",".jpg",".jpeg",".webp"}
@@ -23,7 +23,8 @@ def create(store, body):
     if not prompt or len(prompt)>6000:
         raise ValueError("Введите описание изображения")
     aspect = body.get("aspect","square")
-    if aspect not in ASPECTS or body.get("engine","flux2")!="flux2":
+    engine=body.get("engine","flux2")
+    if aspect not in ASPECTS or engine not in {"flux2","sdxl"}:
         raise ValueError("Неизвестный формат или движок фото")
     refs = body.get("refs",[])
     if not isinstance(refs,list) or len(refs)>4:
@@ -45,14 +46,22 @@ def create(store, body):
             character_refs.append(ref)
         if len(character_refs) + len(refs) > 4:
             raise ValueError("Не более четырёх референсов вместе с ракурсами персонажа")
+    checkpoint=body.get("checkpoint") or ""
+    adapter=body.get("lora") or ""
+    strength=body.get("lora_strength",.75)
+    lora.validate_selection(engine,checkpoint,adapter,strength)
+    if engine=="sdxl" and (refs or character_id):
+        raise ValueError("SDXL пока только текст → фото; для референсов выберите FLUX.2")
     seed = body.get("seed")
     if seed is None:
         seed = secrets.randbits(32)
     if type(seed) is not int or not 0<=seed<2**32:
         raise ValueError("Seed от 0 до 4294967295")
     pid = uuid.uuid4().hex
-    item = dict(id=pid, prompt=prompt, aspect=aspect, engine="flux2", seed=seed,
+    item = dict(id=pid, prompt=prompt, aspect=aspect, engine=engine, seed=seed,
                 private=bool(body.get("private")), refs=[], results=[], state="new",error="")
+    if engine=="sdxl":
+        item.update(checkpoint=checkpoint,lora=adapter,lora_strength=strength)
     # Snapshot the chosen references so later library edits cannot change a job.
     item["refs"] = [
         input_image(store,"photos",pid,dict(name=r.name,data=base64.b64encode(r.read_bytes()).decode("ascii")))
@@ -90,19 +99,23 @@ def render(pipeline,pid):
         p.update(state="rendering",error="")
         store.save("photos",p)
         refs=[store.asset("photos",pid,x) for x in p["refs"]]
-        pipeline.services.ensure("ltx")
-        if not keyframes.available(pipeline.settings):
-            raise RuntimeError("FLUX.2: отсутствуют локальные модели или необходимые узлы")
         seed=p["seed"] if not p["results"] else secrets.randbits(32)
         name=uuid.uuid4().hex+".png"
         dest=store.directory("photos",pid)/name
-        keyframes.generate(pipeline.settings,p["prompt"],dest,refs,ASPECTS[p["aspect"]],seed=seed)
+        if p.get("engine")=="sdxl":
+            pipeline.services.stop_except()
+            sdphoto.generate(pipeline.settings,p["prompt"],dest,p["checkpoint"],p["lora"],p["lora_strength"],ASPECTS[p["aspect"]],seed)
+        else:
+            pipeline.services.ensure("ltx")
+            if not keyframes.available(pipeline.settings):
+                raise RuntimeError("FLUX.2: отсутствуют локальные модели или необходимые узлы")
+            keyframes.generate(pipeline.settings,p["prompt"],dest,refs,ASPECTS[p["aspect"]],seed=seed)
         if not dest.is_file():
             raise RuntimeError("Движок не вернул изображение")
         p["results"].append({"file":name,"seed":seed})
         p["state"]="completed"
         store.save("photos",p)
-        engines.release_comfy(pipeline.settings)
+        if p.get("engine")!="sdxl":engines.release_comfy(pipeline.settings)
     except Exception as exc:
         p.update(state="failed",error=str(exc)[:2000])
         store.save("photos",p)

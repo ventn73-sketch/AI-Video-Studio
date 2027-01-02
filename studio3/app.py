@@ -13,7 +13,7 @@ from pathlib import Path
 from .settings import Settings,local
 from .storage import Store
 from .continuity import choose
-from . import photos, video_edits, h3, director, gallery
+from . import photos, video_edits, h3, director, gallery, lora
 from .pipeline import Pipeline,edit_scenes
 from .engines import req
 from .privacy import LibraryPrivacy
@@ -65,7 +65,7 @@ def build_server(settings,port=8788):
                     unlocked=self.unlocked()
                     return self.respond(200,{"edits":[p for p in edits_list if unlocked or not p.get("private")],
                         "photos":[p for p in photos_list if unlocked or not p.get("private")],
-                        "projects":store.list("projects"),"characters":store.list("characters"),"h3":store.list("h3"),"gallery":gallery.entries(store),
+                        "projects":store.list("projects"),"characters":store.list("characters"),"h3":store.list("h3"),"gallery":gallery.entries(store),"loras":lora.catalog(),"sdxl_checkpoints":lora.checkpoints(),
                         "jobs":[j for j in store.jobs() if unlocked or j["project"] not in private_ids],
                         "privacy":{"configured":privacy.configured(),"unlocked":unlocked},
                         "settings":settings.data})
