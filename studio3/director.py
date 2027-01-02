@@ -18,8 +18,9 @@ PROFILES = {
     },
     "h3-fast": {
         "label": "FastH3 Omni", "minimum": 4, "maximum": 8, "min_refs": 1, "max_refs": 3, "audio": True,
-        "instruction": "Images are appearance/location references by their supplied order, not necessarily first or last frames. "
-                       "Specify each reference role; do not invent extra ones.",
+        "instruction": "Images are appearance/location references by their supplied order, not first/last frames. "
+                       "If the idea supplies no roles, use Picture 1 as identity only; other references are supporting evidence. "
+                       "Do not transfer the reference background unless the idea asks for it. Never invent visual details.",
     },
     "wan": {
         "label": "WAN 2.2", "minimum": 2, "maximum": 8, "max_refs": 1, "audio": False,
@@ -39,7 +40,15 @@ specified verbatim dialogue and negative constraints. Do not invent identity/fac
 Use one continuous shot unless the user asks for cuts. Describe physical causality: contact, inertia, weight transfer,
 consistent geometry, speed and temporal continuity. Choose feasible action for the duration.
 Preserve screen direction, lighting and actors' identity across beats. Camera movement should be precise and coherent.
-Only describe actually available image references by index, avoid claiming to see the image; no added people/props unless useful.
+You have TEXT ONLY. You cannot see any reference image. The video model, not you, will see the image.
+For referenced clips, copy the provided identity_contract exactly into the identity field.
+Keep identity, body proportions, anatomy, fur markings, clothing and other unknown details exactly as depicted,
+unless the user explicitly requests a change. Do not infer limb count, biped/quadruped stance, shoes, clothes, color or accessories.
+For physical actions use neutral descriptions (weight shifts, balances, turns, continuous contact) that preserve the reference anatomy.
+A low/dynamic/tracking camera means external cinematography and camera viewpoint, NOT an object worn by the subject.
+Do not place a camera on the subject, board, helmet or body unless the user explicitly requests a mounted camera.
+Do not add people, vehicles or props that materially change the story unless the idea requests them.
+Earlier prompts and review notes are not evidence of visual details in the current reference.
 Sound must be synchronized to actions, never invent dialogue or copyrighted songs. Music only if requested: original
 instrumental description (no real songs/artists); otherwise "None". Write English descriptive fields, retain dialogue language.
 Return only a JSON object with fields: identity (string), environment (string), camera (string), physics (string),
@@ -70,7 +79,104 @@ def request_data(body):
             "idea": _text(body.get("idea"),"идея",6000),
             "feedback": _text(body.get("feedback",""),"замечания",700,optional=True)}
 
-def parse_response(content, seconds, refs):
+REFERENCE_LABEL = re.compile(r"<Picture\s+(\d+)>", re.I)
+
+
+def reference_contract(profile, refs):
+    """Deterministic identity/layout contract: Qwen receives no reference pixels."""
+    if not refs:
+        return ""
+    if profile == "h3-fast":
+        labels = ", ".join(f"<Picture {i}>" for i in range(1, refs+1))
+        return (f"Use {labels} according to their explicitly requested roles. "
+                "If unspecified, use <Picture 1> for subject identity only and any other images as supporting reference. "
+                "Preserve exact visible anatomy, proportions, markings, appearance and clothing if present. "
+                "Do not copy the background or invent unknown visual details unless explicitly requested.")
+    if profile == "h3-quality":
+        anchors = "Use <Picture 1> as the exact initial frame"
+        if refs == 2:
+            anchors += " and <Picture 2> as the exact final frame"
+        return (anchors + ". Preserve visible identity, anatomy, proportions, markings, clothing and continuity; "
+                "do not invent unknown visual details unless explicitly requested.")
+    return ("Use the supplied first frame as the exact visual anchor. Preserve visible identity, anatomy, proportions, "
+            "markings, clothing and continuity; do not invent unknown visual details unless explicitly requested.")
+
+
+# Deliberately conservative lexical backstops for common unsupported guesses. Not a visual analysis
+# or a complete semantic validator: marketing claims and actual image-match require human review.
+CAMERA_NAME = r"(?:camera|camcorder|gopro|action\s+cam|bodycam)"
+CAMERA_MOUNT = r"(?:strapp\w*|mount\w*|attach\w*|fasten\w*|secur\w*|tied|fixed|worn|wear(?:ing)?|harness\w*)"
+CAMERA_BODY = r"(?:back|body|head|chest|helmet|collar|harness|skateboard|board|subject|cat|animal|shoulder|wrist)"
+CAMERA_ON_BODY = re.compile(
+    rf"\b{CAMERA_NAME}\b[^.!?;]{{0,45}}\b{CAMERA_MOUNT}\b[^.!?;]{{0,45}}\b{CAMERA_BODY}\b|"
+    rf"\b{CAMERA_MOUNT}\b[^.!?;]{{0,45}}\b{CAMERA_NAME}\b[^.!?;]{{0,45}}\b{CAMERA_BODY}\b|"
+    rf"\b{CAMERA_NAME}\b\s+(?:on|at)\s+(?:its|his|her|their|the subject.s|the cat.s)\s+{CAMERA_BODY}\b|"
+    r"\b(?:body[- ]?cam|helmet[- ]mounted camera|body[- ]mounted camera|onboard camera|skateboard[- ]mounted camera)\b",
+    re.I,
+)
+CAMERA_REQUEST_RU = re.compile(
+    r"(?:камер\w*|гоупро|gopro)[^.!?;]{0,40}(?:закреп\w*|прикреп\w*|привяз\w*|на\s+(?:спин\w*|голов\w*|груд\w*|шлем\w*|скейт\w*|доск\w*|туловищ\w*|теле))|"
+    r"(?:закреп\w*|прикреп\w*|привяз\w*)[^.!?;]{0,40}камер\w*",
+    re.I,
+)
+# Each unsupported anatomy/garment category has English output markers and Russian input synonyms.
+REFERENCE_GUESSES = (
+    (r"\b(?:quadruped(?:al)?|four[- ]legged|four (?:legs|paws)|all fours)\b", r"четвероног|четыр[её]\s+(?:лап|ног)|четвереньк"),
+    (r"\b(?:biped(?:al)?|two[- ]legged|two (?:hind )?(?:legs|paws)|hind (?:legs|paws)|rear paws)\b", r"двуног|дв[еа]\s+(?:лап|ног)|задн\w*\s+(?:лап|ног)"),
+    (r"\bfront paws\b", r"передн\w*\s+лап"),
+    (r"\b(?:hoodies?|hooded sweatshirt)\b", r"худи|толстовк"),
+    (r"\b(?:jackets?|blazers?)\b", r"куртк|пиджак"),
+    (r"\b(?:jeans|denim trousers|trousers|pants)\b", r"джинс|брюк|штан"),
+    (r"\b(?:shirts?|t-shirts?|sweatshirts?)\b", r"футболк|рубашк|свитер|кофт"),
+    (r"\b(?:sneakers?|shoes?|boots?)\b", r"кроссовк|ботин|обув|туфл"),
+    (r"\b(?:helmets?)\b", r"шлем|каск"),
+    (r"\b(?:harness(?:es)?|collars?)\b", r"шлейк|ошейник|сбру"),
+)
+
+
+def _explicit(pattern, evidence):
+    """Only permit a detail named affirmatively, not a 'no/without/remove' instruction."""
+    regex = re.compile(pattern, re.I) if isinstance(pattern,str) else pattern
+    for match in regex.finditer(evidence):
+        before = evidence[max(0,match.start()-35):match.start()]
+        # A nearby negation in the same clause must not authorize the detail being removed.
+        before = re.split(r"[,;.!?\n]",before)[-1]
+        if re.search(r"\b(?:no|without|avoid|remove|never|not|don.t|do not|без|убери|убрать|исключи|исключить|не)\b",before,re.I):
+            continue
+        return True
+    return False
+
+
+def validate_grounding(spec, profile, refs, evidence):
+    visual = " ".join([spec["identity"], spec["environment"], spec["camera"], spec["physics"],
+                       *(beat["action"] for beat in spec["timeline"])])
+    actual_labels = {int(m.group(1)) for m in REFERENCE_LABEL.finditer(json.dumps(spec, ensure_ascii=False))}
+    if not actual_labels <= set(range(1, refs+1)):
+        raise ValueError("Reference labels must be limited to actually supplied images")
+    if not profile.startswith("h3-") and actual_labels:
+        raise ValueError("This video model uses its supplied first frame, not <Picture N> labels")
+    if profile.startswith("h3-") and refs:
+        identity_labels = {int(m.group(1)) for m in REFERENCE_LABEL.finditer(spec["identity"])}
+        if identity_labels != set(range(1, refs+1)):
+            raise ValueError("Identity must contain every required exact <Picture N> reference label (none missing)")
+    contract = reference_contract(profile, refs)
+    if contract and " ".join(spec["identity"].split()) != " ".join(contract.split()):
+        raise ValueError("Copy identity_contract exactly into identity; do not describe unseen anatomy or clothing")
+    # Negative guidance lives in avoid, excluded from positive-scene checks.
+    if CAMERA_ON_BODY.search(visual) and not (_explicit(CAMERA_ON_BODY,evidence) or _explicit(CAMERA_REQUEST_RU,evidence)
+                                             or _explicit(r"\b(?:gopro|bodycam|wearable camera|body camera)\b|гоупро|нагрудн\w*\s+камер",evidence)):
+        raise ValueError("Use external camera viewpoint; do not mount, strap or attach a camera to the subject or skateboard")
+    if refs:
+        for pattern, russian in REFERENCE_GUESSES:
+            invented = re.search(pattern, visual, re.I)
+            if invented and not (_explicit(pattern,evidence) or _explicit(russian,evidence)):
+                raise ValueError(f"Unspecified reference detail: {invented.group(0)}. Preserve the actual image; describe motion without guessing.")
+    if contract:
+        spec["identity"] = contract
+    return spec
+
+
+def parse_response(content, seconds, refs, profile="h3-fast", evidence=""):
     if not isinstance(content,str) or len(content)>25000:
         raise ValueError("Qwen4 не вернул структурированный промпт")
     # Accept an optional Markdown JSON fence, but not unrelated prose or executable output.
@@ -98,10 +204,7 @@ def parse_response(content, seconds, refs):
         cursor=end
     if cursor!=seconds:
         raise ValueError("Хронология не покрывает полную длительность")
-    for match in re.finditer(r"<Picture\s+(\d+)>",json.dumps(result,ensure_ascii=False),re.I):
-        if not 1<=int(match.group(1))<=refs:
-            raise ValueError("Qwen4 сослался на отсутствующий референс")
-    return result
+    return validate_grounding(result, profile, refs, evidence)
 
 def render(profile, spec):
     beats=" ".join(f"{b['start']:g}–{b['end']:g}s: {b['action']}" for b in spec["timeline"])
@@ -158,7 +261,9 @@ def improve(settings, body, library):
     model=settings.data["qwen_model"] or next((m for m in available if "qwen4" in m.lower().replace("-","").replace(" ","")),"")
     if model not in available:
         raise RuntimeError("Запустите локальный Qwen4 на порту 1235 и проверьте ID модели")
-    context={**data,"reference_roles":profile["instruction"],"native_audio":profile["audio"]}
+    contract=reference_contract(data["profile"],data["refs"])
+    context={**data,"reference_roles":profile["instruction"],"native_audio":profile["audio"],
+             "identity_contract":contract or "No reference supplied; describe only the identity requested in the idea."}
     # Reuse feedback only when the user explicitly names a prior library item and it matches the engine.
     prior=body.get("prior_id")
     if prior:
@@ -169,8 +274,24 @@ def improve(settings, body, library):
     payload={"model":model,"messages":[{"role":"system","content":SYSTEM+"\nModel-specific constraints: "+profile["instruction"]},
                                       {"role":"user","content":json.dumps(context,ensure_ascii=False)}],
              "temperature":0.35,"max_tokens":2500,"chat_template_kwargs":{"enable_thinking":False}}
-    answer=engines.req(url+"/chat/completions",payload,300)["choices"][0]["message"]["content"]
-    spec=parse_response(answer,data["seconds"],data["refs"])
-    return {"prompt":render(data["profile"],spec),"spec":spec,"model":model,
-            "warning":"" if profile["audio"] else "WAN генерирует только видео. Звук планируется отдельно.",
-            "request":data}
+    # A single bounded correction attempt, only on validation failure. Re-state the input and
+    # constraint rather than showing the invalid prompt to Qwen again. No retry on service errors.
+    evidence=data["idea"]+"\n"+data["feedback"]
+    for attempt in (1,2):
+        answer=engines.req(url+"/chat/completions",payload,300)["choices"][0]["message"]["content"]
+        try:
+            spec=parse_response(answer,data["seconds"],data["refs"],data["profile"],evidence)
+            if re.search(r"\b(?:no music|without music|music[- ]free)\b|без\s+музык\w*", evidence, re.I):
+                spec["music"]="None"
+            prompt=render(data["profile"],spec)
+        except ValueError as exc:
+            if attempt==2:
+                raise ValueError("Qwen4 не прошёл проверку после одной коррекции; исходный промпт не изменён: "+str(exc)) from exc
+            payload["messages"]=[payload["messages"][0],{"role":"user","content":json.dumps(
+                {**context,"validation_correction":str(exc),"instruction":"Return a corrected complete JSON and obey the identity contract."},
+                ensure_ascii=False)}]
+            payload["temperature"]=0.1
+            continue
+        return {"prompt":prompt,"spec":spec,"model":model,
+                "warning":"" if profile["audio"] else "WAN генерирует только видео. Звук планируется отдельно.",
+                "request":data,"attempts":attempt}

@@ -397,7 +397,7 @@ function installDirector(host, form, getData){
     try{
       const answer=await api("/api/director",data);
       suggestion.value=answer.prompt;saved=null;last=answer.request;
-      status.textContent="Готово: "+answer.model+". "+(answer.warning||"Проверьте события, внешность и звук.");
+      status.textContent="Готово: "+answer.model+". "+(answer.attempts===2?"После автоматической коррекции. ":"")+(answer.warning||"Проверьте события, внешность и звук.");
     }finally{busy=false;generate.disabled=false}
   }),"primary");
   bar.append(generate,reload,useOld);box.append(bar,status);

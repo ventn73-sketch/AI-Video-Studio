@@ -11,8 +11,8 @@ from studio3.settings import Settings
 from studio3.storage import Store
 
 
-def answer(seconds=6):
-    return {"identity":"Same exact orange cat with black coat",
+def answer(seconds=6, profile="h3-fast", refs=1):
+    return {"identity":director.reference_contract(profile, refs) or "An orange cat",
             "environment":"Russian residential road with asphalt",
             "camera":"Continuous low 28mm tracking shot",
             "physics":"Wheels remain in contact with ground; natural inertia",
@@ -43,8 +43,11 @@ class DirectorTests(unittest.TestCase):
         self.assertIn("0–2s:",text)
         self.assertIn("2–6s:",text)
         self.assertIn("metal clang",text)
-        self.assertNotIn("metal clang",director.render("wan",spec))
-        self.assertIn("metal clang",director.render("ltx",spec))
+        wan=director.parse_response(json.dumps(answer(profile="wan")),6,1,"wan")
+        ltx=director.parse_response(json.dumps(answer(profile="ltx")),6,1,"ltx")
+        self.assertNotIn("metal clang",director.render("wan",wan))
+        self.assertIn("metal clang",director.render("ltx",ltx))
+        self.assertIn("<Picture 1>",text)
         for bad in (dict(answer(),timeline=[{"start":1,"end":6,"action":"skates"}]),
                     dict(answer(),timeline=[{"start":0,"end":5,"action":"skates"}]),
                     dict(answer(),identity="Subject is <Picture 2>")):
@@ -81,6 +84,71 @@ class DirectorTests(unittest.TestCase):
                 director.improve(self.settings,request(),self.library)
             req.assert_not_called()
 
+    def test_reference_grounding_and_camera(self):
+        idea="Рыжий зверёк с фото едет на скейте. Низкая динамичная камера, без музыки."
+        good=answer(seconds=8)
+        bads=[
+            dict(good, identity="A cat with no picture label"),
+            dict(good, identity="<Picture 1> is a cat wearing a black hoodie"),
+            dict(good, identity=director.reference_contract("h3-fast",2)),
+            dict(good, camera="A small camera strapped to its back films the scene"),
+            dict(good, physics="All four paws remain on the skateboard"),
+            dict(good, environment="A cat in a hoodie rides downtown"),
+            dict(good, timeline=[{"start":0,"end":8,"action":"The quadrupedal cat rolls downhill"}]),
+        ]
+        for bad in bads:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                director.parse_response(json.dumps(bad),8,1,"h3-fast",idea)
+        # Negative constraints must not whitelist an invented body camera.
+        with self.assertRaises(ValueError):
+            director.parse_response(json.dumps(bads[3]),8,1,"h3-fast",idea+" Без камеры на спине.")
+        # An explicitly requested mount, limb count or garment is allowed.
+        mounted=dict(good,camera="A camera strapped to its back films the scene")
+        director.parse_response(json.dumps(mounted),8,1,"h3-fast",idea+" Камера закреплена на спине.")
+        director.parse_response(json.dumps(bads[4]),8,1,"h3-fast",idea+" Все четыре лапы на скейте.")
+        director.parse_response(json.dumps(bads[5]),8,1,"h3-fast",idea+" В худи.")
+        # Unknown traits are preserved, without assuming the reference setting.
+        spec=director.parse_response(json.dumps(good),8,1,"h3-fast",idea)
+        text=director.render("h3-fast",spec)
+        self.assertIn("identity only",text)
+        self.assertIn("Preserve exact visible anatomy",text)
+        multi=answer(seconds=8,refs=3)
+        director.parse_response(json.dumps(multi),8,3,"h3-fast",idea)
+        with self.assertRaises(ValueError):
+            director.parse_response(json.dumps(good),8,3,"h3-fast",idea)
+        full=answer(seconds=8,profile="h3-quality",refs=2)
+        director.parse_response(json.dumps(full),8,2,"h3-quality",idea)
+
+    def test_one_correction_only_and_no_music(self):
+        idea="Рыжий зверёк с фото на скейте. Динамичная камера. Без музыки."
+        bad=dict(answer(seconds=8),camera="Small camera strapped to its back")
+        good=dict(answer(seconds=8),music="Cinematic music")
+        calls=[]
+        results=iter([bad,good])
+        def local_req(url,payload=None,timeout=10):
+            import copy
+            calls.append(copy.deepcopy(payload))
+            if url.endswith("/models"):return {"data":[{"id":"Qwen4-local"}]}
+            return {"choices":[{"message":{"content":json.dumps(next(results))}}]}
+        with patch("studio3.director.engines.req",side_effect=local_req):
+            result=director.improve(self.settings,request(seconds=8,idea=idea),self.library)
+        self.assertEqual(len(calls),3)
+        self.assertEqual(result["attempts"],2)
+        self.assertEqual(result["spec"]["music"],"None")
+        self.assertNotIn("strapped",result["prompt"])
+        corrected=json.loads(calls[2]["messages"][1]["content"])
+        self.assertIn("external camera viewpoint",corrected["validation_correction"])
+        self.assertIn("<Picture 1>",corrected["identity_contract"])
+        self.assertEqual(calls[2]["temperature"],0.1)
+        self.assertEqual(self.library.list(),[])
+        with patch("studio3.director.engines.req",side_effect=[
+          {"data":[{"id":"Qwen4-local"}]},
+          {"choices":[{"message":{"content":json.dumps(bad)}}]},
+          {"choices":[{"message":{"content":json.dumps(bad)}}]}]) as req:
+            with self.assertRaisesRegex(ValueError,"исходный промпт не изменён"):
+                director.improve(self.settings,request(seconds=8,idea=idea),self.library)
+            self.assertEqual(req.call_count,3)
+
     def test_actual_http_and_manual_prompt(self):
         server,worker=build_server(self.settings,0)
         t=threading.Thread(target=server.serve_forever,daemon=True);t.start()
@@ -95,7 +163,7 @@ class DirectorTests(unittest.TestCase):
             return json.loads(urlopen(Request(url+path,json.dumps(body).encode(),headers={"Content-Type":"application/json","X-Studio-Token":token}),timeout=10).read())
         with patch("studio3.director.engines.req",side_effect=[
           {"data":[{"id":"Qwen4-local"}]},
-          {"choices":[{"message":{"content":json.dumps(answer())}}]}]):
+          {"choices":[{"message":{"content":json.dumps(answer(profile="h3-quality"))}}]}]):
             result=post("/api/director",request(profile="h3-quality"))
         self.assertFalse(worker.store.jobs())
         saved=post("/api/director/save",dict(result["request"],prompt=result["prompt"]))
