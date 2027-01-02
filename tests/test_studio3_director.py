@@ -102,6 +102,8 @@ class DirectorTests(unittest.TestCase):
         # Negative constraints must not whitelist an invented body camera.
         with self.assertRaises(ValueError):
             director.parse_response(json.dumps(bads[3]),8,1,"h3-fast",idea+" Без камеры на спине.")
+        with self.assertRaises(ValueError):
+            director.parse_response(json.dumps(bads[3]),8,1,"h3-fast",idea+" Камера не закреплена на спине.")
         # An explicitly requested mount, limb count or garment is allowed.
         mounted=dict(good,camera="A camera strapped to its back films the scene")
         director.parse_response(json.dumps(mounted),8,1,"h3-fast",idea+" Камера закреплена на спине.")

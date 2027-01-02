@@ -141,7 +141,8 @@ def _explicit(pattern, evidence):
         before = evidence[max(0,match.start()-35):match.start()]
         # A nearby negation in the same clause must not authorize the detail being removed.
         before = re.split(r"[,;.!?\n]",before)[-1]
-        if re.search(r"\b(?:no|without|avoid|remove|never|not|don.t|do not|без|убери|убрать|исключи|исключить|не)\b",before,re.I):
+        if re.search(r"\b(?:no|without|avoid|remove|never|not|don.t|do not|без|убери|убрать|исключи|исключить|не)\b",
+                     before+" "+match.group(0),re.I):
             continue
         return True
     return False
