@@ -78,7 +78,7 @@ class Settings:
         if self.file.is_file():
             self.data.update(json.loads(self.file.read_text(encoding="utf-8")))
         self.validate(self.data)
-        for folder in ("characters", "projects", "photos", "edits", "h3", "cache", "logs", "temp"):
+        for folder in ("characters", "projects", "photos", "edits", "h3", "gallery", "cache", "logs", "temp"):
             (self.home / folder).mkdir(exist_ok=True)
         if not self.file.exists():
             atomic_json(self.file, self.data)

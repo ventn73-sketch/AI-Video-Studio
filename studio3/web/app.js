@@ -37,7 +37,7 @@ async function refresh(){state=await api("/api/state");privateVisible=editsVisib
 if(!privateVisible){for(const d of $$('dialog[open][data-private="true"]'))d.close()}
 $("#libraryLock").textContent=privateVisible?"Блокировать библиотеку":"Библиотека · PIN";
 $("#revealPrivate").textContent=$("#revealEdits").textContent=privateVisible?"Заблокировать приватные":"Открыть приватные";
-renderLists();renderPhotos();renderVideoEdits();renderH3();if(!dirty){const sig=JSON.stringify([state.projects.find(x=>x.id===activeId),state.jobs.filter(j=>j.project===activeId)]);if(sig!==lastProjectSignature){lastProjectSignature=sig;renderProject()}}if(!settingsLoaded){renderSettings();settingsLoaded=true}}
+renderLists();renderPhotos();renderVideoEdits();renderH3();renderGallery();if(!dirty){const sig=JSON.stringify([state.projects.find(x=>x.id===activeId),state.jobs.filter(j=>j.project===activeId)]);if(sig!==lastProjectSignature){lastProjectSignature=sig;renderProject()}}if(!settingsLoaded){renderSettings();settingsLoaded=true}}
 function renderLists(){const projects=$("#projects");projects.replaceChildren();for(const p of state.projects){projects.append(button(p.idea.slice(0,40),()=>setProject(p.id),"projectButton"))}
 const cast=$("#cast"),sel=new Set([...cast.selectedOptions].map(o=>o.value));cast.replaceChildren();for(const c of state.characters){const o=new Option(c.name,c.id);o.selected=sel.has(c.id);cast.append(o)}
 const photoCast=$("#photoCharacter"),chosen=photoCast.value;photoCast.replaceChildren(new Option("Без персонажа",""));for(const c of state.characters.filter(c=>c.photo)){photoCast.append(new Option(c.name+" · "+angles.filter(k=>c[k]).length+" фото",c.id))}photoCast.value=chosen;$("#photoReferenceConsent").hidden=!photoCast.value;
@@ -436,3 +436,33 @@ installDirector($("#manualDirector"),manualDirectorForm,()=>({
   profile:manualDirectorForm.engine.value,seconds:Number(manualDirectorForm.duration.value),
   refs:manualDirectorForm.reference.files.length,aspect:manualDirectorForm.aspect.value
 }));
+
+let gallerySignature="";
+$("#gallerySearch").oninput=()=>renderGallery();
+$("#galleryEngine").onchange=()=>renderGallery();
+$("#galleryImport").hidden=!nativeWindow;
+$("#galleryImport").onclick=()=>attempt(async()=>{
+ if(!window.pywebview?.api)throw Error("Нативное окно ещё загружается");
+ if(await window.pywebview.api.import_finished_video()){alertMsg("Готовый MP4 добавлен.");await refresh()}
+});
+function renderGallery(){
+ const query=$("#gallerySearch").value.trim().toLowerCase(), engine=$("#galleryEngine").value;
+ const list=(state.gallery||[]).filter(r=>(!engine||r.engine===engine)&&(!query||(r.title+" "+r.engine).toLowerCase().includes(query)));
+ const sig=JSON.stringify([list,query,engine]);
+ if(sig===gallerySignature)return;
+ gallerySignature=sig;
+ $("#galleryCount").textContent="Видео: "+list.length;
+ const host=$("#galleryList");host.replaceChildren();
+ for(const r of list){
+  const card=el("article",undefined,"card gallery-card"), v=el("video");
+  v.controls=true;v.preload="none";v.src=media(r.group,r.id,r.file);
+  card.append(v,el("h2",r.title),el("small",[r.engine,r.duration?Number(r.duration).toFixed(1)+" с":"",r.width&&r.height?r.width+"×"+r.height:"",(r.bytes/1048576).toFixed(1)+" МБ"].filter(Boolean).join(" · ")));
+  const row=el("div",undefined,"row");
+  if(nativeWindow){
+   row.append(button("Открыть папку",()=>attempt(async()=>{await window.pywebview.api.open_finished_folder(r.group,r.id,r.file)})));
+   row.append(button("Сохранить MP4",()=>attempt(async()=>{if(await window.pywebview.api.save_finished_video(r.group,r.id,r.file))alertMsg("Видео сохранено.")}),"primary"));
+  }else{const a=el("a","Скачать MP4");a.href=v.src;a.download=r.file;row.append(a)}
+  card.append(row);host.append(card);
+ }
+ if(!list.length)host.append(el("p","Готовые видео появятся после генерации. Можно добавить уже созданный MP4.","muted"));
+}

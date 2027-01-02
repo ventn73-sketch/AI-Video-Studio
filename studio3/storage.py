@@ -45,7 +45,7 @@ class Store:
             db.close()
 
     def directory(self, group, id):
-        if group not in ("characters", "projects", "photos", "edits", "h3"):
+        if group not in ("characters", "projects", "photos", "edits", "h3", "gallery"):
             raise ValueError("Неверная папка")
         return self.root / group / ident(id)
 

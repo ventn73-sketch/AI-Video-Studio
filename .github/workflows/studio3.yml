@@ -1,7 +1,7 @@
 name: Studio 3 desktop
 on:
   push:
-    branches: [studio-3.0, studio-3.0-wardrobe-privacy, studio-3.0-h3, feature/qwen4-prompt-director]
+    branches: [studio-3.0, studio-3.0-wardrobe-privacy, studio-3.0-h3, feature/qwen4-prompt-director, feature/video-gallery]
   workflow_dispatch:
 permissions:
   contents: read

@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as root, patch("studio3.settings.on_g",side_e
                 page.locator('#createProject input[name="cinema"]').check()
                 page.screenshot(path=str(screenshots/"01-video.png"),full_page=True)
                 page.locator('#createProject input[name="cinema"]').uncheck()
-                for tab,filename in (("photos","02-photo.png"),("characters","03-characters.png"),("videoEdits","04-editor.png"),("h3","05-h3.png")):
+                for tab,filename in (("photos","02-photo.png"),("characters","03-characters.png"),("videoEdits","04-editor.png"),("h3","05-h3.png"),("gallery","06-gallery.png")):
                     page.locator('[data-page="'+tab+'"]').click()
                     if tab=="videoEdits":
                         page.locator("#editTrim summary").click()
@@ -107,6 +107,19 @@ with tempfile.TemporaryDirectory() as root, patch("studio3.settings.on_g",side_e
             page.locator('#h3Form input[name="synthetic_notice"]').check()
             page.locator('#h3Form button[type=submit].primary').click()
             page.get_by_role("heading",name="MiniMax H3 FL2VA 33B (INT8)").wait_for()
+            # Add a verified real MP4 to the explicit import library and test gallery controls.
+            from studio3.gallery import import_file
+            with patch("studio3.gallery.on_g",side_effect=lambda p:p.resolve()):
+                import_file(worker.store,source,"Проверка галереи")
+            page.locator('[data-page="gallery"]').click()
+            page.get_by_role("heading",name="Проверка галереи").wait_for()
+            assert page.locator("#galleryList video").count()==1
+            page.locator("#gallerySearch").fill("не существует")
+            assert page.locator("#galleryList video").count()==0
+            page.locator("#gallerySearch").fill("")
+            page.locator("#galleryEngine").select_option("Импорт")
+            assert page.locator("#galleryList video").count()==1
+            assert page.get_by_role("link",name="Скачать MP4").count()==1
             page.locator('[data-page="queue"]').click()
             page.get_by_text("Проект видеоредактора").wait_for()
             assert worker.store.list("edits")[0]["segment"]=={"start":2,"length":3}

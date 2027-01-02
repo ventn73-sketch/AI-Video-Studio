@@ -5,7 +5,7 @@
 <div class="layout"><aside><p class="eyebrow">РАБОЧЕЕ ПРОСТРАНСТВО</p>
 <button data-page="project" class="nav active">▣  Видео</button><button data-page="h3" class="nav">◆  MiniMax H3</button><button data-page="photos" class="nav">▧  Фото</button><button data-page="characters" class="nav">♙  Персонажи</button>
 <button data-page="wardrobe" class="nav">♢  Примерка одежды</button><button data-page="videoEdits" class="nav">✂  Видеоредактор</button>
-<button data-page="queue" class="nav">≡  Очередь</button><button data-page="settings" class="nav">⚙  Настройки</button>
+<button data-page="gallery" class="nav">▶  Готовые видео</button><button data-page="queue" class="nav">≡  Очередь</button><button data-page="settings" class="nav">⚙  Настройки</button>
 <h4>МОИ ПРОЕКТЫ</h4><div id="projects"></div><button id="newProject">＋ Новый проект</button></aside>
 <main><div id="notice" role="status" aria-live="polite"></div>
 <section id="project" class="page"><h1>От идеи до фильма</h1><p class="muted">Qwen4 · WAN 2.2 · LTX-2.5 · VoxCPM2 · ACE-Step</p>
@@ -29,6 +29,10 @@
 <div class="row"><button type="submit" name="action" value="plan" class="secondary">Создать раскадровку</button><button type="submit" name="action" value="auto" class="primary">▶ Автоматический фильм</button></div></form>
 <div id="editor" hidden><div class="panel"><div id="projectInfo"></div><div id="timeline" class="timeline"></div><div id="storyboard" class="storyboard"></div>
 <div class="row"><button id="saveScenes">Сохранить монтаж</button><button id="render" class="primary">▶ Создать видео</button><button id="export">Экспорт MP4</button></div></div><div id="preview" class="panel"></div></div></section>
+<section id="gallery" class="page" hidden><h1>Готовые видео</h1>
+<p class="muted">Все готовые фильмы, дубли MiniMax H3 и результаты видеоредактора. Приватная библиотека остаётся отдельно.</p>
+<div class="panel row"><label>Поиск<input id="gallerySearch" placeholder="Название или движок"></label><label>Движок<select id="galleryEngine"><option value="">Все движки</option><option>LTX-2.5</option><option>WAN 2.2</option><option>MiniMax H3</option><option>FastH3</option><option>Видеоредактор</option><option>Импорт</option></select></label><button id="galleryImport" type="button" hidden>＋ Добавить MP4 с G:</button></div>
+<p id="galleryCount" class="muted"></p><div id="galleryList" class="gallery-grid"></div></section>
 <section id="h3" class="page" hidden><h1>MiniMax H3 · кино</h1>
 <p class="muted">Powered by WanGP · локальный offline-движок. H3 33B и FastH3 Omni 20B. GPU-приёмка на RTX 5070 обязательна, качество проверяется вручную.</p>
 <form id="h3Form" class="panel">
